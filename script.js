@@ -48,6 +48,10 @@ const appState = {
   audioCtx: null,
   speechBase: "",
   pushToTalkActive: false,
+  finishHoldActive: false,
+  finishHoldProgress: 0,
+  finishHoldTimer: null,
+  finishHoldCallback: null,
 };
 
 const MAPPER_STORAGE_KEY = "clapperboard-mapper";
@@ -278,6 +282,7 @@ function cleanupStage() {
     appState.mapperKeyHandler = null;
   }
   stopHoldProgress(true);
+  stopFinishHold(true);
 }
 
 function renderStage(stage) {
@@ -549,19 +554,18 @@ function renderStage6() {
   });
 
   const finishBtn = document.getElementById("finish-take-btn");
-  let holdTimer = null;
   finishBtn.addEventListener("pointerdown", () => {
-    holdTimer = setTimeout(() => {
+    startFinishHold(() => {
       appState.currentTakeId = null;
       goToStage("stage1");
       stopTakeTimer();
-    }, 2000);
+    });
   });
   finishBtn.addEventListener("pointerup", () => {
-    if (holdTimer) clearTimeout(holdTimer);
+    stopFinishHold();
   });
   finishBtn.addEventListener("pointerleave", () => {
-    if (holdTimer) clearTimeout(holdTimer);
+    stopFinishHold();
   });
 }
 
@@ -848,6 +852,7 @@ function attachPresenterControls() {
     if (e.repeat) return;
     if (appState.stage === "stageMap") return;
     if (appState.stage === "stage3") return; // ignore presenter during pre-roll
+    if (appState.stage === "stage6" && !NEXT_KEYS.has(e.code) && actionFromCode(e.code) !== "next") return; // only right on complete
     if (isTypingFocus()) return;
     enforceFullscreenLock();
     const mapped = actionFromCode(e.code);
@@ -877,6 +882,7 @@ function attachPresenterControls() {
   });
   document.addEventListener("keyup", (e) => {
     if (appState.stage === "stageMap") return;
+    if (appState.stage === "stage6" && !NEXT_KEYS.has(e.code) && actionFromCode(e.code) !== "next") return;
     const mapped = actionFromCode(e.code);
     if (appState.stage === "stage5" && (mapped === "back" || BACK_KEYS.has(e.code))) {
       e.preventDefault();
@@ -1034,7 +1040,11 @@ function handlePresenterNext() {
       break;
     }
     case "stage6":
-      goToStage("stage2");
+      startFinishHold(() => {
+        appState.currentTakeId = null;
+        stopTakeTimer();
+        goToStage("stage1");
+      });
       break;
     default:
       break;
@@ -1072,7 +1082,7 @@ function handlePresenterBack() {
       goToStage("stage4b");
       break;
     case "stage6":
-      goToStage("stage5");
+      // ignore back on complete stage
       break;
     default:
       break;
@@ -1130,6 +1140,54 @@ function updateHoldProgress() {
     stageContainer.classList.remove("hold-only-bar");
     const cb = appState.holdCallback;
     appState.holdCallback = null;
+    if (cb) cb();
+  }
+}
+
+function startFinishHold(callback) {
+  appState.finishHoldCallback = callback;
+  appState.finishHoldActive = true;
+  const bar = document.getElementById("finish-hold-bar-fill");
+  if (bar) bar.style.width = "0%";
+  if (!appState.finishHoldTimer) {
+    appState.finishHoldTimer = setInterval(updateFinishHold, 50);
+  }
+}
+
+function stopFinishHold(forceReset = false) {
+  appState.finishHoldActive = false;
+  if (forceReset) {
+    appState.finishHoldProgress = 0;
+    if (appState.finishHoldTimer) {
+      clearInterval(appState.finishHoldTimer);
+      appState.finishHoldTimer = null;
+    }
+    const bar = document.getElementById("finish-hold-bar-fill");
+    if (bar) bar.style.width = "0%";
+  }
+}
+
+function updateFinishHold() {
+  const step = 50 / 2000; // 2 seconds
+  if (appState.finishHoldActive) {
+    appState.finishHoldProgress = Math.min(1, appState.finishHoldProgress + step);
+  } else {
+    appState.finishHoldProgress = Math.max(0, appState.finishHoldProgress - step);
+  }
+  const bar = document.getElementById("finish-hold-bar-fill");
+  if (bar) {
+    bar.style.width = `${(appState.finishHoldProgress * 100).toFixed(1)}%`;
+  }
+  if (appState.finishHoldProgress >= 1) {
+    if (appState.finishHoldTimer) {
+      clearInterval(appState.finishHoldTimer);
+      appState.finishHoldTimer = null;
+    }
+    appState.finishHoldActive = false;
+    appState.finishHoldProgress = 0;
+    if (bar) bar.style.width = "0%";
+    const cb = appState.finishHoldCallback;
+    appState.finishHoldCallback = null;
     if (cb) cb();
   }
 }
