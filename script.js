@@ -970,10 +970,10 @@ function attachPresenterControls() {
       : DOWN_KEYS.has(e.code)
       ? "down"
       : null;
-    // Default keys win over custom mapping to avoid mis-mapped buttons.
-    const action = defaultAction || mapped;
+    // Custom mapping can override default so a mapped right can act as next.
+    const action = mapped || defaultAction;
 
-    if (appState.stage === "stage5" && (action === "back")) {
+    if (appState.stage === "stage5" && action === "back") {
       e.preventDefault();
       startPushToTalk();
       return;
@@ -992,7 +992,7 @@ function attachPresenterControls() {
       : BACK_KEYS.has(e.code)
       ? "back"
       : null;
-    const action = defaultAction || mapped;
+    const action = mapped || defaultAction;
     if (appState.stage === "stage5" && action === "back") {
       e.preventDefault();
       stopPushToTalk();
