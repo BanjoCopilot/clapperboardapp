@@ -834,14 +834,17 @@ function attachFullscreen() {
   const btn = document.getElementById("fullscreen-btn");
   if (!btn) return;
   let lastEscapeAttempt = 0;
+  let fullscreenLocked = false;
   const update = () => {
     btn.textContent = document.fullscreenElement ? "Exit Fullscreen" : "Fullscreen";
   };
   btn.addEventListener("click", async () => {
     try {
       if (!document.fullscreenElement) {
+        fullscreenLocked = true;
         await document.documentElement.requestFullscreen();
       } else {
+        fullscreenLocked = false;
         await document.exitFullscreen();
       }
     } catch (e) {
@@ -874,7 +877,7 @@ function attachFullscreen() {
         e.stopPropagation();
         // Best effort re-entry if browser still exits.
         setTimeout(() => {
-          if (!document.fullscreenElement && Date.now() - lastEscapeAttempt < 400) {
+          if (!document.fullscreenElement && Date.now() - lastEscapeAttempt < 400 && fullscreenLocked) {
             document.documentElement.requestFullscreen().catch(() => {});
           }
         }, 50);
@@ -882,6 +885,11 @@ function attachFullscreen() {
     },
     { capture: true }
   );
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement && fullscreenLocked) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+  });
   update();
 }
 
