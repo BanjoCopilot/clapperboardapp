@@ -288,6 +288,29 @@ button.hold {
   transition: width 0.05s linear;
 }
 
+.hold-only-bar .panel {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  min-height: 100vh;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 0 24px 0;
+}
+
+.hold-only-bar .panel > :not(.hold-bar) {
+  display: none !important;
+}
+
+.hold-only-bar .hold-bar {
+  height: 24px;
+  width: 90%;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  margin: 0 0 8px 0;
+}
+
 .header-row {
   display: flex;
   justify-content: space-between;

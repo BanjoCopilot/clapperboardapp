@@ -1052,6 +1052,9 @@ function handlePresenterBack() {
 function startHoldProgress(callback) {
   appState.holdCallback = callback;
   appState.holdActive = true;
+  if (appState.stage === "stage2") {
+    stageContainer.classList.add("hold-only-bar");
+  }
   startHoldTone();
   if (!appState.holdTimer) {
     appState.holdTimer = setInterval(updateHoldProgress, 50);
@@ -1069,6 +1072,7 @@ function stopHoldProgress(forceReset = false) {
     }
     const bar = document.getElementById("hold-bar-fill");
     if (bar) bar.style.width = "0%";
+    stageContainer.classList.remove("hold-only-bar");
   }
 }
 
@@ -1093,6 +1097,7 @@ function updateHoldProgress() {
     appState.holdProgress = 0;
     const bar2 = document.getElementById("hold-bar-fill");
     if (bar2) bar2.style.width = "0%";
+    stageContainer.classList.remove("hold-only-bar");
     const cb = appState.holdCallback;
     appState.holdCallback = null;
     if (cb) cb();
