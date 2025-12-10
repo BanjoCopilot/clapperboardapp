@@ -582,7 +582,6 @@ function renderStage6() {
 }
 
 function renderStageMap() {
-  appState.mapperResults = {};
   appState.mapperWaiting = null;
   const status = document.getElementById("map-status");
   const setStatus = (text) => {
@@ -600,7 +599,13 @@ function renderStageMap() {
     const btn = document.getElementById(slot.id);
     if (!btn) return;
     btn.classList.remove("mapped");
-    btn.textContent = `Map: ${btn.textContent.split(":")[1].trim()}`;
+    const existing = appState.mapperResults?.[slot.name];
+    if (existing) {
+      btn.classList.add("mapped");
+      btn.textContent = `${slot.name.toUpperCase()}: ${existing.code} (${existing.key || ""})`;
+    } else {
+      btn.textContent = `Map: ${btn.textContent.split(":")[1].trim()}`;
+    }
     btn.addEventListener("click", () => {
       appState.mapperWaiting = slot.name;
       setStatus(`Press the ${slot.name.toUpperCase()} button on your presenter…`);
