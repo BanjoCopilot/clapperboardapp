@@ -52,6 +52,8 @@ const appState = {
   finishHoldProgress: 0,
   finishHoldTimer: null,
   finishHoldCallback: null,
+  countdownTimeouts: [],
+  metronomeCtx: null,
 };
 
 const MAPPER_STORAGE_KEY = "clapperboard-mapper";
@@ -97,6 +99,11 @@ function createTakeFromRow(row, takeNumber) {
       dia: row[8] || "",
       hora: row[9] || "",
       recTime: row[10] || "",
+    },
+    metronome: {
+      timeSig: row[11] || "",
+      refDuration: (row[12] || "").toLowerCase(),
+      bpm: parseInt(row[13], 10) || null,
     },
   };
 }
@@ -271,6 +278,7 @@ function cleanupStage() {
     clearInterval(appState.countdownInterval);
     appState.countdownInterval = null;
   }
+  resetMetronomeState();
   if (appState.stage !== "stage5") {
     stopListening();
   }
@@ -486,27 +494,17 @@ function renderStage3() {
   const take = currentTake();
   if (!take) return;
   const bpmInput = document.getElementById("bpm-input");
-  bpmInput.value = appState.bpm;
+  const cfg = computeMetronomeConfig(take);
+  bpmInput.value = cfg.displayBpm;
   bpmInput.addEventListener("change", (e) => {
-    appState.bpm = clamp(parseInt(e.target.value, 10) || 120, 40, 240);
-    bpmInput.value = appState.bpm;
+    const userBpm = clamp(parseInt(e.target.value, 10) || cfg.displayBpm, 30, 300);
+    if (!take.metronome) take.metronome = {};
+    take.metronome.bpm = userBpm;
+    persist();
+    const newCfg = computeMetronomeConfig(take);
+    startMetronome(newCfg);
   });
-
-  const beatsTotal = 8; // two measures of 4/4
-  appState.countdownBeatsRemaining = beatsTotal;
-  updateCountdownUI(beatsTotal);
-  const interval = 60000 / appState.bpm;
-
-  appState.countdownInterval = setInterval(() => {
-    appState.countdownBeatsRemaining -= 1;
-    updateCountdownUI(appState.countdownBeatsRemaining);
-    blinkPulse();
-    if (appState.countdownBeatsRemaining <= 0) {
-      clearInterval(appState.countdownInterval);
-      appState.countdownInterval = null;
-      goToStage("stage4");
-    }
-  }, interval);
+  startMetronome(cfg);
 }
 
 function renderStage4() {
@@ -706,6 +704,90 @@ function blinkPulse() {
     duration: 120,
     iterations: 1,
   });
+}
+
+function resetMetronomeState() {
+  if (appState.countdownTimeouts.length) {
+    appState.countdownTimeouts.forEach((t) => clearTimeout(t));
+    appState.countdownTimeouts = [];
+  }
+  if (appState.metronomeCtx) {
+    try {
+      appState.metronomeCtx.close();
+    } catch (_) {}
+    appState.metronomeCtx = null;
+  }
+}
+
+function computeMetronomeConfig(take) {
+  const ts = (take.metronome?.timeSig || "4/4").trim();
+  const refDur = (take.metronome?.refDuration || "quarter").toLowerCase();
+  const bpmVal = take.metronome?.bpm || appState.bpm || 120;
+  let beatsPerMeasure = 4;
+  let denominator = 4;
+  const m = ts.match(/(\\d+)\\s*\\/\\s*(\\d+)/);
+  if (m) {
+    const num = parseInt(m[1], 10);
+    const den = parseInt(m[2], 10);
+    if (num > 0) beatsPerMeasure = num;
+    if (den > 0) denominator = den;
+  }
+  if (denominator === 8 && (beatsPerMeasure === 6 || beatsPerMeasure === 9 || beatsPerMeasure === 12)) {
+    beatsPerMeasure = beatsPerMeasure / 3;
+  }
+  let beatMs = 60000 / bpmVal;
+  if (refDur === "quarterdotted") {
+    beatMs = beatMs * 1.5;
+  }
+  const totalBeats = beatsPerMeasure * 2;
+  return {
+    beatsPerMeasure,
+    beatMs,
+    totalBeats,
+    displayBpm: bpmVal,
+  };
+}
+
+function startMetronome(cfg) {
+  resetMetronomeState();
+  appState.countdownBeatsRemaining = cfg.totalBeats;
+  updateCountdownUI(cfg.totalBeats);
+  const silenceMs = 1000;
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  appState.metronomeCtx = ctx;
+  if (ctx.state === "suspended") ctx.resume().catch(() => {});
+  const startTime = ctx.currentTime + silenceMs / 1000;
+  for (let i = 0; i < cfg.totalBeats; i++) {
+    const isStrong = i % cfg.beatsPerMeasure === 0;
+    const when = startTime + (i * cfg.beatMs) / 1000;
+    scheduleClick(ctx, when, isStrong);
+    const flashTimeout = setTimeout(() => {
+      blinkPulse();
+      appState.countdownBeatsRemaining -= 1;
+      updateCountdownUI(appState.countdownBeatsRemaining);
+    }, silenceMs + i * cfg.beatMs);
+    appState.countdownTimeouts.push(flashTimeout);
+  }
+  const endTimeout = setTimeout(() => {
+    goToStage("stage4");
+  }, silenceMs + cfg.totalBeats * cfg.beatMs + 50);
+  appState.countdownTimeouts.push(endTimeout);
+}
+
+function scheduleClick(ctx, when, strong) {
+  try {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "square";
+    osc.frequency.value = strong ? 1400 : 1000;
+    gain.gain.setValueAtTime(strong ? 0.4 : 0.2, when);
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.1);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(when);
+    osc.stop(when + 0.12);
+  } catch (e) {
+    console.warn("Metronome click failed", e);
+  }
 }
 
 function currentTake() {
