@@ -45,6 +45,7 @@ const appState = {
   holdTimer: null,
   holdCallback: null,
   holdAudio: null,
+  audioCtx: null,
 };
 
 const MAPPER_STORAGE_KEY = "clapperboard-mapper";
@@ -1103,17 +1104,19 @@ function startHoldTone() {
     const take = currentTake();
     const rollNumber = take ? take.rolls.length + 1 : 1;
     const freq = 200 + (rollNumber - 1) * 20;
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = appState.audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    appState.audioCtx = ctx;
+    if (ctx.state === "suspended") {
+      ctx.resume().catch(() => {});
+    }
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = "sine";
     osc.frequency.value = freq;
     gain.gain.value = 0.95; // near clipping
     osc.connect(gain).connect(ctx.destination);
-    osc.start(0);
-    if (ctx.state === "suspended") {
-      ctx.resume().catch(() => {});
-    }
+    const now = ctx.currentTime;
+    osc.start(now);
     appState.holdAudio = { ctx, osc, gain };
   } catch (e) {
     console.warn("Failed to start hold tone", e);
@@ -1125,7 +1128,6 @@ function stopHoldTone() {
   if (!audio) return;
   try {
     audio.osc.stop();
-    audio.ctx.close();
   } catch (e) {
     console.warn("Failed to stop hold tone", e);
   }
