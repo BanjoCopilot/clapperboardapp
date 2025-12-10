@@ -51,6 +51,11 @@ body {
   border-radius: 6px;
 }
 
+.top-actions {
+  display: flex;
+  gap: 8px;
+}
+
 main#stage-container {
   flex: 1;
   display: flex;

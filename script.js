@@ -51,6 +51,7 @@ async function init() {
   loadSavedMapping();
   attachExport();
   attachPresenterControls();
+  attachFullscreen();
   goToStage("stage1");
 }
 
@@ -827,6 +828,29 @@ function dispatchPresenterAction(action) {
     default:
       break;
   }
+}
+
+function attachFullscreen() {
+  const btn = document.getElementById("fullscreen-btn");
+  if (!btn) return;
+  const update = () => {
+    btn.textContent = document.fullscreenElement ? "Exit Fullscreen" : "Fullscreen";
+  };
+  btn.addEventListener("click", async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch (e) {
+      console.warn("Fullscreen request failed", e);
+    } finally {
+      update();
+    }
+  });
+  document.addEventListener("fullscreenchange", update);
+  update();
 }
 
 function handlePresenterNext() {
