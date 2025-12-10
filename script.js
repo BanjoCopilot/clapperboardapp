@@ -1036,32 +1036,15 @@ function buildExport() {
   lines.push(`Exported: ${new Date().toLocaleString()}`);
   lines.push("");
   appState.takes.forEach((take) => {
-    lines.push(`Take: ${take.name}`);
-    lines.push(`Started: ${take.startedAt ? new Date(take.startedAt).toLocaleString() : "Not started"}`);
-    if (take.music || take.video || take.schedule) {
-      lines.push("  Music");
-      lines.push(`    Hack: ${take.music?.hack || ""}`);
-      lines.push(`    RM: ${take.music?.rm || ""}`);
-      lines.push(`    M: ${take.music?.m || ""}`);
-      if (take.music?.notes) lines.push(`    Notes: ${take.music.notes}`);
-      lines.push("  Video/Audio");
-      lines.push(`    Take: ${take.video?.take || ""}`);
-      lines.push(`    Set: ${take.video?.set || ""}`);
-      lines.push(`    Lights: ${take.video?.lights || ""}`);
-      if (take.video?.notes) lines.push(`    Notes: ${take.video.notes}`);
-      lines.push("  Schedule");
-      lines.push(`    Dia: ${take.schedule?.dia || ""}`);
-      lines.push(`    Hora: ${take.schedule?.hora || ""}`);
-      lines.push(`    Rec time: ${take.schedule?.recTime || ""}`);
-    }
+    const dia = take.schedule?.dia || "";
+    const hora = take.schedule?.hora || "";
+    lines.push(`Take ${take.takeNumber || take.name} | Dia: ${dia} | Hora: ${hora}`);
     if (take.rolls.length === 0) {
       lines.push("  No rolls recorded.");
     } else {
       take.rolls.forEach((r) => {
-        lines.push(`  Roll ${r.roll}`);
-        lines.push(`    Start: ${r.startCode}`);
-        lines.push(`    Color: ${r.color}`);
-        lines.push(`    Notes: ${r.notes || "(none)"}`);
+        lines.push(`  Roll ${r.roll} | Start: ${r.startCode} | Color: ${r.color}`);
+        lines.push(`    Comments: ${r.notes || "(none)"}`);
       });
     }
     lines.push("");
