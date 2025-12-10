@@ -1076,9 +1076,11 @@ function updateHoldBackProgress() {
     appState.holdBackProgress = 0;
     const bar2 = document.getElementById("hold-bar-fill");
     if (bar2) bar2.style.width = "0%";
-    appState.currentTakeId = null;
-    stopTakeTimer();
-    goToStage("stage1");
+    const take = currentTake();
+    const rollNumber = take ? take.rolls.length + 1 : 1;
+    appState.rollStartCode = null;
+    goToStage("stage3");
+    playReferenceTone(rollNumber);
   }
 }
 
