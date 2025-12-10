@@ -1,119 +1,118 @@
-MUSIC,,,,VIDEO/AUDIO,,,,SCHEDULE,,
-HACK,RM,M,Notes,Take,Set,LIGHTS,Montagem,Dia,Hora,Rec time
-H10,A,1-16,,take 1,Set2,Taramito lights,"Gigi Sings once a capela while opening the curtains.
-Pode fazer rallentando do fim",11/12,13:00,15
-H10,B,17-23,"Toca só a primeira nota do C
+MUSIC;;;;VIDEO/AUDIO;;;;SCHEDULE;;;metronome;;
+HACK;RM;M;Notes;Take;Set;LIGHTS;Montagem;Dia;Hora;Rec time;Time signature;Ref duration;Bpm
+H10;A;1-16;;take 1;Set2;Taramito lights;"Gigi Sings once a capela while opening the curtains.
+Pode fazer rallentando do fim";11/12;13:00;15;4/4;quarter;60
+H10;B;17-23;"Toca só a primeira nota do C
 primeira vogal pros cantores
-Segura 1 compasso",take 2,Set2,Taramito lights B,"Vozes no chão, 3 sentado de costas. They hand each other the open taramito box. Cameras hand-op start face zoom and circle around faster and faster",11/12,13:15,8
-H10,C,24-31,,take 3,Set2,Taramito lights C,"Very close, no blinking, no expression, directly looking into to main camera
-Pode ralentar sem dó",11/12,13:23,6
-H10,D+E,32-40,"Giorgia segura primeira nota do c41 sozinha 1 compasso,tremolo cress",take 4,Set2,Taramito lights D,"BC very seriously tries to dunk taramito tosses in arisa's mouth. No one ever blinks 
+Segura 1 compasso";take 2;Set2;Taramito lights B;Vozes no chão, 3 sentado de costas. They hand each other the open taramito box. Cameras hand-op start face zoom and circle around faster and faster;11/12;13:15;8;4/4;quarter;60
+H10;C;24-31;;take 3;Set2;Taramito lights C;"Very close, no blinking, no expression, directly looking into to main camera
+Pode ralentar sem dó";11/12;13:23;6;4/4;quarter;60
+H10;D+E;32-40;Giorgia segura primeira nota do c41 sozinha 1 compasso,tremolo cress;take 4;Set2;Taramito lights D;"BC very seriously tries to dunk taramito tosses in arisa's mouth. No one ever blinks 
 giorgia toca até primeira nota do E1 e segura 1 compasso, trem+cres
-Não focar nos interpretes após tomar taramito. correr deles, cameras",11/12,13:29,15
-H10,E1,41-48,menos primeira nota da Giorgia,take 5,Set2,"Taramito lights E
-Up and down?","Gigi não precisa dar taramito da stephie
-menos primeira nota da Giorgia",11/12,13:44,5
-H10,F,49-55,Vln+pno+vlao toca primeira nota do f1,take 6,Set2,Taramito bright,Não precisa dar trumpet pill,11/12,13:49,8
-H4,A,-1-24,,take 7,Set2,C5,"Do 22 ao 25 camera vai centering no banjo LS
-center stage upfront Marcação no chão",11/12,14:00,21
-H4,C,30-37,Giorgia não toca no 37,take 8,Set2,C5,Giorgia não toca no 37,11/12,14:21,7
-H4,D,38-45,Anacruse só giorgia,take 9,Set2,C5,Uma camera close na giorgia Anacruse do D só giorgia,11/12,14:28,14
-H4,F,49-64,,take 10,Set2,C5,"Banjo feels the pain of mommy's comment and sai de cena triste, foco na Stephie afterwars
-At the beginning, classic dialogue shots (hand operated cams)",11/12,14:42,35
-H4,H,71-78,,take 11,Set2,C5,,11/12,15:17,18
-H4,I,79-85,,take 12,Set2,C5,,11/12,15:35,18
-B-r,,,,take 13,Set1,,Preparação takes violão,11/12,16:12,12
-B-r,,,,take 14,Set1,C2+WLoff,"Guitar enters, nods, takes position, takes position. Banjo asleep.
+Não focar nos interpretes após tomar taramito. correr deles, cameras";11/12;13:29;15;4/4;quarter;90
+H10;E1;41-48;menos primeira nota da Giorgia;take 5;Set2;"Taramito lights E
+Up and down?";"Gigi não precisa dar taramito da stephie
+menos primeira nota da Giorgia";11/12;13:44;5;6/8;quarterdotted;40
+H10;F;49-55;Vln+pno+vlao toca primeira nota do f1;take 6;Set2;Taramito bright;Não precisa dar trumpet pill;11/12;13:49;8;4/4;quarter;90
+H4;A;-1-24;;take 7;Set2;C5;"Do 22 ao 25 camera vai centering no banjo LS
+center stage upfront Marcação no chão";11/12;14:00;21;12/8;quarterdotted;100
+H4;C;30-37;Giorgia não toca no 37;take 8;Set2;C5;Giorgia não toca no 37;11/12;14:21;7;12/8;quarterdotted;100
+H4;D;38-45;Anacruse só giorgia;take 9;Set2;C5;Uma camera close na giorgia Anacruse do D só giorgia;11/12;14:28;14;12/8;quarterdotted;100
+H4;F;49-64;;take 10;Set2;C5;"Banjo feels the pain of mommy's comment and sai de cena triste, foco na Stephie afterwars
+At the beginning, classic dialogue shots (hand operated cams)";11/12;14:42;35;12/8;quarterdotted;100
+H4;H;71-78;;take 11;Set2;C5;;11/12;15:17;18;12/8;quarterdotted;100
+H4;I;79-85;;take 12;Set2;C5;;11/12;15:35;18;12/8;quarterdotted;100
+B-r;;;;take 13;Set1;;Preparação takes violão;11/12;16:12;12;;;
+B-r;;;;take 14;Set1;C2+WLoff;"Guitar enters, nods, takes position, takes position. Banjo asleep.
 Worklights are off
 Plays it once, no matter what style 
-(DO NOT REPOSITION ANY MOTHERFUCKING THING)",11/12,16:24,1
-H1,,,,take 15,Set1,C2+WLoff,Banjo sits for 1min e each chair. No need for banjo asleep,11/12,16:25,3
-H1,,,,take 16,Set1,C2+WLoff,"midgray 18% + pontos no projetor. partes imoveis. Ele começando a tocar.
-Parando as cordas só mão direita. kinda plays it once. Pablo Operates camera",11/12,16:28,12.5
-B-r,,,,take 17,Set1,"Angelo Op
-impro","projetor displays midgray 18% + dots / Take musical per se
+(DO NOT REPOSITION ANY MOTHERFUCKING THING)";11/12;16:24;1;;;
+H1;;;;take 15;Set1;C2+WLoff;Banjo sits for 1min e each chair. No need for banjo asleep;11/12;16:25;3;;;
+H1;;;;take 16;Set1;C2+WLoff;"midgray 18% + pontos no projetor. partes imoveis. Ele começando a tocar.
+Parando as cordas só mão direita. kinda plays it once. Pablo Operates camera";11/12;16:28;12.5;;;
+B-r;;;;take 17;Set1;"Angelo Op
+impro";"projetor displays midgray 18% + dots / Take musical per se
 Continua Filmando 1 minuto o telão depois que ele sai
-Grava de fone, conta em voz alta antes de entrar.",11/12,16:40,2
-H3,A-D,1-30,,take 18,Set2,Whatever works,Microfones são retirados pelas camera person. Banjo Asleep,12/12,9:00,45
-H6,A,1-10,,take 19,Set2,,Preparação pro dia seguinte,12/12,9:45,12
-H6,B,11-17,,take 20,Set2,C4,Obey camera requirements. Thats it.,12/12,9:57,25
-H6,C,18-20,,take 21,Set2,C6,,12/12,10:22,10
-H6,E,24-30,Stephie doesn't sing 24. Girls sing 30,take 22,Set2,C6,,12/12,10:32,10.5
-H6,I ,35-52,,take 23,Set2,C6,Anacruse só baixo,12/12,10:43,10
-H7,B,"15-22
-23 só tpt","Anacruse só gigi
+Grava de fone, conta em voz alta antes de entrar.";11/12;16:40;2;;;
+H3;A-D;1-30;;take 18;Set2;Whatever works;Microfones são retirados pelas camera person. Banjo Asleep;12/12;9:00;45;;;
+H6;A;1-10;;take 19;Set2;;Preparação pro dia seguinte;12/12;9:45;12;;;
+H6;B;11-17;;take 20;Set2;C4;Obey camera requirements. Thats it.;12/12;9:57;25;;;
+H6;C;18-20;;take 21;Set2;C6;;12/12;10:22;10;;;
+H6;E;24-30;Stephie doesn't sing 24. Girls sing 30;take 22;Set2;C6;;12/12;10:32;10.5;;;
+H6;I ;35-52;;take 23;Set2;C6;Anacruse só baixo;12/12;10:43;10;;;
+H7;B;"15-22
+23 só tpt";"Anacruse só gigi
 Sem Arisa 22
-tpt até c.23",take 24,Set2,C6,Gigi+Arisa in front of projector. Stephie out,12/12,10:53,15
-H7,D,31-38,"Todos fazem anacruse pro 31
+tpt até c.23";take 24;Set2;C6;Gigi+Arisa in front of projector. Stephie out;12/12;10:53;15;;;
+H7;D;31-38;"Todos fazem anacruse pro 31
 tpt+vz só até tempo 2 do c.38
-piano até o primeiro acorde do 39",take 25,Set2,C6,,12/12,11:08,20
-H7/H8,E,38-46+H.8: 1-3,"todos menos piano a partir do
+piano até o primeiro acorde do 39";take 25;Set2;C6;;12/12;11:08;20;;;
+H7/H8;E;38-46+H.8: 1-3;"todos menos piano a partir do
 tempo 2 do 38
-Piano entra no tempo 1 do 39",take 26,Set2,C10,,12/12,11:28,20
-H5,A-B,1-28,,take 27,Set2,C10,,12/12,11:48,31.5
-H10,F1,56-64,,take 28,Set2,"C10 off
-Work light on",Lights of and works lights on final dialogue,12/12,12:20,15
-H3,A-D,1-30,,take 29,Set2,C5,,12/12,12:35,2
-B-r,,,,take 30,Set2,Taramito bright,"Semi circle os singers. Gigi perform to us and the public. 
+Piano entra no tempo 1 do 39";take 26;Set2;C10;;12/12;11:28;20;;;
+H5;A-B;1-28;;take 27;Set2;C10;;12/12;11:48;31.5;;;
+H10;F1;56-64;;take 28;Set2;"C10 off
+Work light on";Lights of and works lights on final dialogue;12/12;12:20;15;;;
+H3;A-D;1-30;;take 29;Set2;C5;;12/12;12:35;2;;;
+B-r;;;;take 30;Set2;Taramito bright;"Semi circle os singers. Gigi perform to us and the public. 
 Arisa contains gigis frenesi, desperate not to lose her job
-Closes the curtains in a hurry",12/12,12:37,7
-H12,A,desmon,,take 31,Set2,C4,"Cortina parada por 40s - Meninas abrem. Banjo lays with no cover. Everyone is behind
-tpt plays H.3 - no problem if here is a mistake",12/12,12:44,2
-H7,A,1-14,PIANO RALLENTA E APPIANASE NO ÚLTIMO COMPASSO,take 32,Set4,Whatever ,"Gigi dando droga close up abstrato + Close up shot of every musician's face. Esperando entrada.
-Trompetes na boca, campana 90graus pra cima. Gigi drops one pill each",12/11,14:00,30
-H7,C,23-30,"Anac.C sem tpts
+Closes the curtains in a hurry";12/12;12:37;7;;;
+H12;A;desmon;;take 31;Set2;C4;"Cortina parada por 40s - Meninas abrem. Banjo lays with no cover. Everyone is behind
+tpt plays H.3 - no problem if here is a mistake";12/12;12:44;2;;;
+H7;A;1-14;PIANO RALLENTA E APPIANASE NO ÚLTIMO COMPASSO;take 32;Set4;Whatever ;"Gigi dando droga close up abstrato + Close up shot of every musician's face. Esperando entrada.
+Trompetes na boca, campana 90graus pra cima. Gigi drops one pill each";12/11;14:00;30;;;
+H7;C;23-30;"Anac.C sem tpts
 Vozes:
 Para no primeiro tempo do c.30
 Resto:
-Faz o c.30 inteiro",take 33,Set4,*,*Whatever is working will be gradually shut down,12/11,14:05,5
-H4,B,25-29,,take 34,Set4,,"Intervalo, montagem",12/11,14:10,5
-H4,E,46-48,,take 35,Set4,C9,,12/11,14:15,5
-H4,G,65-70,,take 36,Set4,C9,anacruse do C sem trompetes,12/11,14:20,6
-H6,F,31-34 L,,take 37,Set4,Whatever ,Piano in front os chroma,12/11,14:26,7.5
-B-r,,,,take 38,Set3,Whatever ,Piano in front os chroma + Banjo Participates,12/11,15:30,1
-H12,A,1-6,,take 39,Set3,Whatever ,,12/11,15:31,7.5
-H12,A,7-11,,take 40,Set3,C8,,12/11,15:38,10
-H12,B,12-15,,take 41,Set3,,"Intervalo, montagem",12/11,15:48,6
-H12,C,loop,,take 42,Set3,Whatever ,"Giorgia and arisa having fun get interrupted by gigi's ""both of you"" in H11
-They look at each other, take the pill, rise and go toghether towards the stagefront",12/11,15:54,12
-H6,D,21-24,Stephie sings 24,take 43,Set3,,"Girls against chroma, Olhando partitura no projetor",12/11,16:06,12
-H11,A-H+H11intro,"1-83
-",,take 43,Set3,,"Girls against chroma, Olhando partitura no projetor",12/12,16:18,30
-H9,A,1-13,,take 44,Set3,,"Girls against chroma, Olhando partitura no projetor",12/12,16:48,13
-H9,B,14,,take 45,Set3,,"Girls against chroma, Olhando partitura no projetor",12/12,17:01,2.5
-H9,C,15-25,,take 46,Set3,Pablo Operates,"Stephie circulates violin, against chroma",12/12,17:04,7.5
-H9,D,25-30,,take 47,Set3,Cowboy light,"Pretake 0,5x andamento violão
+Faz o c.30 inteiro";take 33;Set4;*;*Whatever is working will be gradually shut down;12/11;14:05;5;;;
+H4;B;25-29;;take 34;Set4;;Intervalo, montagem;12/11;14:10;5;;;
+H4;E;46-48;;take 35;Set4;C9;;12/11;14:15;5;;;
+H4;G;65-70;;take 36;Set4;C9;anacruse do C sem trompetes;12/11;14:20;6;;;
+H6;F;31-34 L;;take 37;Set4;Whatever ;Piano in front os chroma;12/11;14:26;7.5;;;
+B-r;;;;take 38;Set3;Whatever ;Piano in front os chroma + Banjo Participates;12/11;15:30;1;;;
+H12;A;1-6;;take 39;Set3;Whatever ;;12/11;15:31;7.5;;;
+H12;A;7-11;;take 40;Set3;C8;;12/11;15:38;10;;;
+H12;B;12-15;;take 41;Set3;;Intervalo, montagem;12/11;15:48;6;;;
+H12;C;loop;;take 42;Set3;Whatever ;"Giorgia and arisa having fun get interrupted by gigi's ""both of you"" in H11
+They look at each other, take the pill, rise and go toghether towards the stagefront";12/11;15:54;12;;;
+H6;D;21-24;Stephie sings 24;take 43;Set3;;Girls against chroma, Olhando partitura no projetor;12/11;16:06;12;;;
+H11;A-H+H11intro;1-83;;take 43;Set3;;Girls against chroma, Olhando partitura no projetor;12/12;16:18;30;;;
+H9;A;1-13;;take 44;Set3;;Girls against chroma, Olhando partitura no projetor;12/12;16:48;13;;;
+H9;B;14;;take 45;Set3;;Girls against chroma, Olhando partitura no projetor;12/12;17:01;2.5;;;
+H9;C;15-25;;take 46;Set3;Pablo Operates;Stephie circulates violin, against chroma;12/12;17:04;7.5;;;
+H9;D;25-30;;take 47;Set3;Cowboy light;"Pretake 0,5x andamento violão
 Gigi interrompe a ultima nota, intromete. Maquiagem nariz sangrando etc.
-Gigi's ""both of you!"" to inside the curtain",12/12,17:11,4
-H9,E,31,,take 48,Set3,Whatever ,,12/12,17:15,7.5
-H2,D,7-8(s),,take 49,Set3,Whatever ,"Banjo Copilot exists curtain carrying naomi (who holds the taramito box), says the first line walks neaby the guitar,  places her, leaves. The Camera person moves along",13/11,12:00,5
-H2,E,1-46,,take 50,Set3,Whatever ,,13/11,12:05,12.5
-H2,D,x,,take 51,Set3,Whatever , 25 em diante caso erro,13/11,12:17,2
-H2,D,4(s),,take 52,Set3,Whatever ,"Fala compasso 31 enquanto while banjo carries her away, enters backstage, naomi throws the box over to gigi",13/11,12:19,15
-H2,D,5-7(s),,take 53,Set3,,Preparação pro dia seguinte,13/11,12:34,14
-H2,D,7(s),,take 54,Set3,C3,Vertigo zoom + Against chroma,13/11,12:48,4
-H2,A,1-6(s),,take 55,Set3,C3,Meditation Arisa + quiet rise and walk + impro (says the ayahusca part),13/11,12:52,30
-H2,B,1-6(s),,take 56,Set3,Whatever ,Head only,13/11,13:22,20
-H2,C,1-27,,take 57,Set3,Whatever ,Canta cada palavra e muda de posição junto com a câmera,13/11,13:42,20
-H2,D,1-3(s),,take 58,Set3,Whatever ,Arisa lays on top of piano - Banjo Plays,13/11,14:02,12.5
-H2,D,5-7(s),,take 59,Set3,Whatever ,Change second cam to piano + The only H2-take that actually needs Pablo to be Banjo Copilot asleep,13/11,14:14,9
-H8,B,1-17+7-8(s),,take 60,Set3,C3,"camera person deita, pega cara do Banjo copilot e Gigi+arisa de cima pra baixo. Outro camera person + camera principal focam na cena.+ camera fixa no piano",13/11,14:23,15
-H8,C,8(s) lst,,take 61,Set3,C3,,13/11,14:38,1
-H11,intro,x,,take 62,Set3,C3,(corte pode ser feito com camera do piano),13/11,14:39,9
-H6,pré-F,30,,take 63,Set3,C3,,13/11,14:48,1
-H7,intro,x,,take 64,Set3,Whatever ,,13/11,14:49,1.5
-,,,,,,Worklights,choreo até out of trance. cameras hand-op se afastam gradualmente ,,,
-,,,,,,Light change,Apenas última frase - light change antes da palavra taramito,,,
-,,,,,,,,,,
-,,,,,,Whatever ,Sponsor time - FULL FACES,,,
-,,,,,,Whatever ,,,,
-,,,,,,,"Intervalo, montagem",,,
-,,,,,,"Config 1
+Gigi's ""both of you!"" to inside the curtain";12/12;17:11;4;;;
+H9;E;31;;take 48;Set3;Whatever ;;12/12;17:15;7.5;;;
+H2;D;7-8(s);;take 49;Set3;Whatever ;Banjo Copilot exists curtain carrying naomi (who holds the taramito box), says the first line walks neaby the guitar,  places her, leaves. The Camera person moves along;13/11;12:00;5;;;
+H2;E;1-46;;take 50;Set3;Whatever ;;13/11;12:05;12.5;;;
+H2;D;x;;take 51;Set3;Whatever ;25 em diante caso erro;13/11;12:17;2;;;
+H2;D;4(s);;take 52;Set3;Whatever ;Fala compasso 31 enquanto while banjo carries her away, enters backstage, naomi throws the box over to gigi;13/11;12:19;15;;;
+H2;D;5-7(s);;take 53;Set3;;Preparação pro dia seguinte;13/11;12:34;14;;;
+H2;D;7(s);;take 54;Set3;C3;Vertigo zoom + Against chroma;13/11;12:48;4;;;
+H2;A;1-6(s);;take 55;Set3;C3;Meditation Arisa + quiet rise and walk + impro (says the ayahusca part);13/11;12:52;30;;;
+H2;B;1-6(s);;take 56;Set3;Whatever ;Head only;13/11;13:22;20;;;
+H2;C;1-27;;take 57;Set3;Whatever ;Canta cada palavra e muda de posição junto com a câmera;13/11;13:42;20;;;
+H2;D;1-3(s);;take 58;Set3;Whatever ;Arisa lays on top of piano - Banjo Plays;13/11;14:02;12.5;;;
+H2;D;5-7(s);;take 59;Set3;Whatever ;Change second cam to piano + The only H2-take that actually needs Pablo to be Banjo Copilot asleep;13/11;14:14;9;;;
+H8;B;1-17+7-8(s);;take 60;Set3;C3;camera person deita, pega cara do Banjo copilot e Gigi+arisa de cima pra baixo. Outro camera person + camera principal focam na cena.+ camera fixa no piano;13/11;14:23;15;;;
+H8;C;8(s) lst;;take 61;Set3;C3;;13/11;14:38;1;;;
+H11;intro;x;;take 62;Set3;C3;(corte pode ser feito com camera do piano);13/11;14:39;9;;;
+H6;pré-F;30;;take 63;Set3;C3;;13/11;14:48;1;;;
+H7;intro;x;;take 64;Set3;Whatever ;;13/11;14:49;1.5;;;
+H13;;;;take 65;;Worklights;choreo até out of trance. cameras hand-op se afastam gradualmente ;13/11;15:35;1.5;;;
+;;;;;;Light change;Apenas última frase - light change antes da palavra taramito;;;;;;
+;;;;;;;;;;;;;
+;;;;;;Whatever ;Sponsor time - FULL FACES;;;;;;
+;;;;;;Whatever ;;;;;;;
+;;;;;;;Intervalo, montagem;;;;;;
+;;;;;;"Config 1
 +
-Worklights",Projector with chroma. Closed Courtains. Banjo sleeps on the floor. curl facing public,,,
-,,,,,,"Config 1
+Worklights";Projector with chroma. Closed Courtains. Banjo sleeps on the floor. curl facing public;;;;;;
+;;;;;;"Config 1
 +
-Worklights","Zoom in Banjo Sleeping - snoring sounds and beard scratching - changes in position crunch on each side, star belly up (supine), each side belly down (prone) - Covers head on facing courtans crunching position ",,,
-,,,,,,"Config 1+WL
+Worklights";Zoom in Banjo Sleeping - snoring sounds and beard scratching - changes in position crunch on each side, star belly up (supine), each side belly down (prone) - Covers head on facing courtans crunching position ;;;;;;
+;;;;;;"Config 1+WL
 to
-C2+WLoff","Each 6 Banjos enters and sits down (15s) - interacts (odd to left | even to right) (20s)  - Applaude (15s) - sits tigh (20s) - sits sloppy (20s) avoid framing the courtains,  impressed, boca aberta, Bored and very still, Palma andamentos",,,
+C2+WLoff";Each 6 Banjos enters and sits down (15s) - interacts (odd to left | even to right) (20s)  - Applaude (15s) - sits tigh (20s) - sits sloppy (20s) avoid framing the courtains,  impressed, boca aberta, Bored and very still, Palma andamentos;;;;;;
