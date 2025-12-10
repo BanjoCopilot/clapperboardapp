@@ -135,6 +135,7 @@ async function loadTakesFromCsv() {
     });
     const ordered = Array.from(takeMap.keys()).sort((a, b) => a - b);
     appState.takes = ordered.map((n) => takeMap.get(n)).slice(0, 64);
+    appState.selectedTakeIndex = 0;
     mergeSavedRolls();
     if (appState.takes.length === 0) {
       appState.takes = [createTake("Take 1")];
@@ -437,6 +438,11 @@ async function clearAllData() {
 async function importTakes() {
   try {
     await loadTakesFromCsv();
+    stopTakeTimer();
+    stopHoldProgress(true);
+    stopFinishHold(true);
+    appState.currentTakeId = null;
+    appState.selectedTakeIndex = 0;
     goToStage("stage1");
     alert("Takes reloaded from CSV.");
   } catch (e) {
