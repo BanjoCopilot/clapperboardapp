@@ -358,6 +358,11 @@ function renderStage1() {
   clearBtn.addEventListener("click", () => {
     clearAllData();
   });
+
+  const importBtn = document.getElementById("import-takes-btn");
+  importBtn.addEventListener("click", () => {
+    importTakes();
+  });
 }
 
 function selectTake(index) {
@@ -400,6 +405,17 @@ async function clearAllData() {
   await loadTakesFromCsv();
   goToStage("stage1");
   alert("All information cleared and reloaded from CSV.");
+}
+
+async function importTakes() {
+  try {
+    await loadTakesFromCsv();
+    goToStage("stage1");
+    alert("Takes reloaded from CSV.");
+  } catch (e) {
+    console.error("Failed to import takes", e);
+    alert("Failed to import takes from CSV.");
+  }
 }
 
 function ensureTakeStart() {
