@@ -740,8 +740,9 @@ function computeMetronomeConfig(take) {
     if (num > 0) beatsPerMeasure = num;
     if (den > 0) denominator = den;
   }
-  if (denominator === 8 && (beatsPerMeasure === 6 || beatsPerMeasure === 9 || beatsPerMeasure === 12)) {
-    beatsPerMeasure = beatsPerMeasure / 3;
+  const isCompound = denominator === 8 && (beatsPerMeasure === 6 || beatsPerMeasure === 9 || beatsPerMeasure === 12);
+  if (isCompound) {
+    beatsPerMeasure = beatsPerMeasure / 3; // dotted-quarter beats
   }
   let beatMs = 60000 / bpmVal;
   if (refDur === "quarterdotted") {
@@ -753,6 +754,8 @@ function computeMetronomeConfig(take) {
     beatMs,
     totalBeats,
     displayBpm: bpmVal,
+    isCompound,
+    subBeatMs: isCompound ? beatMs / 3 : null,
   };
 }
 
@@ -769,6 +772,11 @@ function startMetronome(cfg) {
     const isStrong = i % cfg.beatsPerMeasure === 0;
     const when = startTime + (i * cfg.beatMs) / 1000;
     scheduleClick(ctx, when, isStrong);
+    if (cfg.isCompound && cfg.subBeatMs) {
+      // In compound time, each BPM beat must be subdivided into three equal sub-beats. Main beats follow BPM; sub-beats divide each main beat by 3.
+      scheduleClick(ctx, when + cfg.subBeatMs / 1000, false, true);
+      scheduleClick(ctx, when + (2 * cfg.subBeatMs) / 1000, false, true);
+    }
     const flashTimeout = setTimeout(() => {
       blinkPulse();
       appState.countdownBeatsRemaining -= 1;
@@ -782,13 +790,14 @@ function startMetronome(cfg) {
   appState.countdownTimeouts.push(endTimeout);
 }
 
-function scheduleClick(ctx, when, strong) {
+function scheduleClick(ctx, when, strong, isSubdivision = false) {
   try {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = "square";
     osc.frequency.value = strong ? 1400 : 1000;
-    gain.gain.setValueAtTime(strong ? 0.4 : 0.2, when);
+    const amp = isSubdivision ? 0.12 : strong ? 0.4 : 0.2;
+    gain.gain.setValueAtTime(amp, when);
     gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.1);
     osc.connect(gain).connect(ctx.destination);
     osc.start(when);
