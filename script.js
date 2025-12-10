@@ -592,7 +592,6 @@ function renderStageMap() {
   const slots = [
     { id: "map-right-btn", name: "right" },
     { id: "map-left-btn", name: "left" },
-    { id: "map-center-btn", name: "center" },
     { id: "map-up-btn", name: "up" },
     { id: "map-down-btn", name: "down" },
   ];
@@ -970,11 +969,8 @@ function attachPresenterControls() {
       : DOWN_KEYS.has(e.code)
       ? "down"
       : null;
-    // Preserve up/down defaults so down never triggers next; allow mapping override otherwise.
-    const action =
-      defaultAction === "up" || defaultAction === "down"
-        ? defaultAction
-        : mapped || defaultAction;
+    // Use mapped keys first (as set in mapper), fall back to physical arrows.
+    const action = mapped || defaultAction;
 
     if (appState.stage === "stage5" && action === "back") {
       e.preventDefault();
