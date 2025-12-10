@@ -970,8 +970,11 @@ function attachPresenterControls() {
       : DOWN_KEYS.has(e.code)
       ? "down"
       : null;
-    // Custom mapping can override default so a mapped right can act as next.
-    const action = mapped || defaultAction;
+    // Preserve up/down defaults so down never triggers next; allow mapping override otherwise.
+    const action =
+      defaultAction === "up" || defaultAction === "down"
+        ? defaultAction
+        : mapped || defaultAction;
 
     if (appState.stage === "stage5" && action === "back") {
       e.preventDefault();
