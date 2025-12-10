@@ -22,6 +22,7 @@ const rollColors = [
   "#00e04f", // vivid green
   "#b300ff", // vivid purple
 ];
+const rollColorNames = ["Red", "Blue", "Green", "Purple"];
 
 const appState = {
   takes: [],
@@ -39,9 +40,10 @@ const appState = {
   mapperResults: {},
   selectedTakeIndex: 0,
   fullscreenLocked: false,
-  holdBackActive: false,
-  holdBackProgress: 0,
-  holdBackTimer: null,
+  holdActive: false,
+  holdProgress: 0,
+  holdTimer: null,
+  holdCallback: null,
 };
 
 const MAPPER_STORAGE_KEY = "clapperboard-mapper";
@@ -271,12 +273,7 @@ function cleanupStage() {
     document.removeEventListener("keydown", appState.mapperKeyHandler);
     appState.mapperKeyHandler = null;
   }
-  if (appState.holdBackTimer) {
-    clearInterval(appState.holdBackTimer);
-    appState.holdBackTimer = null;
-  }
-  appState.holdBackActive = false;
-  appState.holdBackProgress = 0;
+  stopHoldProgress(true);
 }
 
 function renderStage(stage) {
@@ -440,9 +437,7 @@ function renderStage2() {
   const rollNumber = take.rolls.length + 1;
   const color = rollColors[(rollNumber - 1) % rollColors.length];
   document.documentElement.style.setProperty("--roll-color", color);
-  appState.holdBackProgress = 0;
-  const bar = document.getElementById("hold-bar-fill");
-  if (bar) bar.style.width = "0%";
+  stopHoldProgress(true);
 
   document.getElementById("take-title").textContent = take.name;
   document.getElementById("roll-title").textContent = `Roll ${rollNumber} color reference`;
@@ -463,9 +458,11 @@ function renderStage2() {
 
   const confirmBtn = document.getElementById("confirm-take-btn");
   confirmBtn.addEventListener("click", () => {
-    appState.rollStartCode = null;
-    goToStage("stage3");
-    playReferenceTone(rollNumber);
+    startHoldProgress(() => {
+      appState.rollStartCode = null;
+      goToStage("stage3");
+      playReferenceTone(rollNumber);
+    });
   });
 
   const backBtn = document.getElementById("back-to-menu-btn");
@@ -850,9 +847,9 @@ function attachPresenterControls() {
   document.addEventListener("keyup", (e) => {
     if (appState.stage === "stageMap") return;
     const mapped = actionFromCode(e.code);
-    const action = mapped || (BACK_KEYS.has(e.code) ? "back" : null);
-    if (action === "back") {
-      stopHoldBack();
+    const action = mapped || (NEXT_KEYS.has(e.code) ? "next" : null);
+    if (action === "next") {
+      stopHoldProgress();
     }
   });
 }
@@ -967,11 +964,13 @@ function handlePresenterNext() {
       break;
     }
     case "stage2": {
-      appState.rollStartCode = null;
-      const take = currentTake();
-      const rollNumber = take ? take.rolls.length + 1 : 1;
-      goToStage("stage3");
-      playReferenceTone(rollNumber);
+      startHoldProgress(() => {
+        appState.rollStartCode = null;
+        const take = currentTake();
+        const rollNumber = take ? take.rolls.length + 1 : 1;
+        goToStage("stage3");
+        playReferenceTone(rollNumber);
+      });
       break;
     }
     case "stage3": {
@@ -1021,10 +1020,7 @@ function handlePresenterDown() {
 }
 
 function handlePresenterBack() {
-  if (appState.stage === "stage2") {
-    startHoldBack();
-    return;
-  }
+  // No action on stage2; other stages behave as before.
   switch (appState.stage) {
     case "stage3":
       goToStage("stage2");
@@ -1047,40 +1043,50 @@ function handlePresenterBack() {
   }
 }
 
-function startHoldBack() {
-  appState.holdBackActive = true;
-  if (!appState.holdBackTimer) {
-    appState.holdBackTimer = setInterval(updateHoldBackProgress, 50);
+function startHoldProgress(callback) {
+  appState.holdCallback = callback;
+  appState.holdActive = true;
+  if (!appState.holdTimer) {
+    appState.holdTimer = setInterval(updateHoldProgress, 50);
   }
 }
 
-function stopHoldBack() {
-  appState.holdBackActive = false;
+function stopHoldProgress(forceReset = false) {
+  appState.holdActive = false;
+  if (forceReset) {
+    appState.holdProgress = 0;
+    if (appState.holdTimer) {
+      clearInterval(appState.holdTimer);
+      appState.holdTimer = null;
+    }
+    const bar = document.getElementById("hold-bar-fill");
+    if (bar) bar.style.width = "0%";
+  }
 }
 
-function updateHoldBackProgress() {
+function updateHoldProgress() {
   const step = 50 / 5000; // 5 seconds to fill
-  if (appState.holdBackActive) {
-    appState.holdBackProgress = Math.min(1, appState.holdBackProgress + step);
+  if (appState.holdActive) {
+    appState.holdProgress = Math.min(1, appState.holdProgress + step);
   } else {
-    appState.holdBackProgress = Math.max(0, appState.holdBackProgress - step);
+    appState.holdProgress = Math.max(0, appState.holdProgress - step);
   }
   const bar = document.getElementById("hold-bar-fill");
   if (bar) {
-    bar.style.width = `${(appState.holdBackProgress * 100).toFixed(1)}%`;
+    bar.style.width = `${(appState.holdProgress * 100).toFixed(1)}%`;
   }
-  if (appState.holdBackProgress >= 1) {
-    clearInterval(appState.holdBackTimer);
-    appState.holdBackTimer = null;
-    appState.holdBackActive = false;
-    appState.holdBackProgress = 0;
+  if (appState.holdProgress >= 1) {
+    if (appState.holdTimer) {
+      clearInterval(appState.holdTimer);
+      appState.holdTimer = null;
+    }
+    appState.holdActive = false;
+    appState.holdProgress = 0;
     const bar2 = document.getElementById("hold-bar-fill");
     if (bar2) bar2.style.width = "0%";
-    const take = currentTake();
-    const rollNumber = take ? take.rolls.length + 1 : 1;
-    appState.rollStartCode = null;
-    goToStage("stage3");
-    playReferenceTone(rollNumber);
+    const cb = appState.holdCallback;
+    appState.holdCallback = null;
+    if (cb) cb();
   }
 }
 
