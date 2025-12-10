@@ -709,10 +709,12 @@ function saveRoll(notes) {
   if (!take) return;
   const rollNumber = take.rolls.length + 1;
   const color = rollColors[(rollNumber - 1) % rollColors.length];
+  const colorName = rollColorNames[(rollNumber - 1) % rollColorNames.length];
   const startCode = appState.rollStartCode || formatTimecode(Date.now() - take.startedAt);
   take.rolls.push({
     roll: rollNumber,
     color,
+    colorName,
     startCode,
     notes: notes.trim(),
     createdAt: new Date().toISOString(),
@@ -821,7 +823,9 @@ const DOWN_KEYS = new Set(["ArrowDown", "VolumeDown"]);
 
 function attachPresenterControls() {
   document.addEventListener("keydown", (e) => {
+    if (e.repeat) return;
     if (appState.stage === "stageMap") return;
+    if (appState.stage === "stage3") return; // ignore presenter during pre-roll
     if (isTypingFocus()) return;
     enforceFullscreenLock();
     const mapped = actionFromCode(e.code);
@@ -1103,7 +1107,8 @@ function buildExport() {
       lines.push("  No rolls recorded.");
     } else {
       take.rolls.forEach((r) => {
-        lines.push(`  Roll ${r.roll} | Start: ${r.startCode} | Color: ${r.color}`);
+        const colorName = r.colorName || r.color || "";
+        lines.push(`  Roll ${r.roll} | Start: ${r.startCode} | Color: ${colorName}`);
         lines.push(`    Comments: ${r.notes || "(none)"}`);
       });
     }
