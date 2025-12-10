@@ -117,7 +117,7 @@ async function loadTakesFromCsv() {
     const csvUrl = new URL("APP - APP.csv", window.location.href);
     const res = await fetch(csvUrl);
     const text = await res.text();
-    const rows = parseCsv(text);
+    const rows = parseCsv(text, ";");
     // Skip top two rows (section labels + column labels)
     const dataRows = rows.slice(2).filter((r) => r.some((cell) => cell && cell.trim()));
     const takeMap = new Map();
@@ -168,7 +168,7 @@ function mergeSavedRolls() {
   }
 }
 
-function parseCsv(text) {
+function parseCsv(text, delimiter = ",") {
   const rows = [];
   let row = [];
   let field = "";
@@ -201,7 +201,7 @@ function parseCsv(text) {
       continue;
     }
 
-    if (char === ",") {
+    if (char === delimiter) {
       row.push(field);
       field = "";
       i += 1;
