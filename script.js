@@ -353,6 +353,11 @@ function renderStage1() {
   mapperBtn.addEventListener("click", () => {
     goToStage("stageMap");
   });
+
+  const clearBtn = document.getElementById("clear-all-btn");
+  clearBtn.addEventListener("click", () => {
+    clearAllData();
+  });
 }
 
 function selectTake(index) {
@@ -372,6 +377,29 @@ function goToSelectedTake() {
   appState.currentTakeId = take.id;
   ensureTakeStart();
   goToStage("stage2");
+}
+
+async function clearAllData() {
+  const pwd = prompt("Enter password to clear all information:");
+  if (pwd === null) return;
+  if (pwd !== "ivr2hagE") {
+    alert("Incorrect password.");
+    return;
+  }
+  if (!confirm("This will delete all saved rolls and mappings. Continue?")) return;
+  try {
+    localStorage.removeItem("clapperboard-takes");
+    localStorage.removeItem(MAPPER_STORAGE_KEY);
+  } catch (e) {
+    console.warn("Failed to clear localStorage", e);
+  }
+  appState.takes = [];
+  appState.currentTakeId = null;
+  appState.selectedTakeIndex = 0;
+  stopTakeTimer();
+  await loadTakesFromCsv();
+  goToStage("stage1");
+  alert("All information cleared and reloaded from CSV.");
 }
 
 function ensureTakeStart() {
