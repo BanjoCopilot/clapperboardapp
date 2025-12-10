@@ -765,7 +765,7 @@ function attachExport() {
 
 // Presenter remote / keyboard navigation support
 const NEXT_KEYS = new Set(["ArrowRight", "PageDown", "Space", "Enter", "NumpadEnter"]);
-const BACK_KEYS = new Set(["ArrowLeft", "PageUp", "Escape", "Backspace"]);
+const BACK_KEYS = new Set(["ArrowLeft", "PageUp", "Backspace"]);
 const UP_KEYS = new Set(["ArrowUp", "VolumeUp"]);
 const DOWN_KEYS = new Set(["ArrowDown", "VolumeDown"]);
 
@@ -833,6 +833,7 @@ function dispatchPresenterAction(action) {
 function attachFullscreen() {
   const btn = document.getElementById("fullscreen-btn");
   if (!btn) return;
+  let lastEscapeAttempt = 0;
   const update = () => {
     btn.textContent = document.fullscreenElement ? "Exit Fullscreen" : "Fullscreen";
   };
@@ -859,6 +860,24 @@ function attachFullscreen() {
         e.stopPropagation();
         // Ensure we stay in fullscreen after a double-click.
         document.documentElement.requestFullscreen().catch(() => {});
+      }
+    },
+    { capture: true }
+  );
+  // Block ESC from exiting fullscreen; re-request if it slips through.
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.code === "Escape" && document.fullscreenElement) {
+        lastEscapeAttempt = Date.now();
+        e.preventDefault();
+        e.stopPropagation();
+        // Best effort re-entry if browser still exits.
+        setTimeout(() => {
+          if (!document.fullscreenElement && Date.now() - lastEscapeAttempt < 400) {
+            document.documentElement.requestFullscreen().catch(() => {});
+          }
+        }, 50);
       }
     },
     { capture: true }
