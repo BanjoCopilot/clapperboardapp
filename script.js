@@ -42,6 +42,7 @@ const appState = {
   mapperWaiting: null,
   mapperResults: {},
   selectedTakeIndex: 0,
+  fullscreenLocked: false,
 };
 
 const MAPPER_STORAGE_KEY = "clapperboard-mapper";
@@ -773,6 +774,7 @@ function attachPresenterControls() {
   document.addEventListener("keydown", (e) => {
     if (appState.stage === "stageMap") return;
     if (isTypingFocus()) return;
+    enforceFullscreenLock();
     const mapped = actionFromCode(e.code);
     if (mapped) {
       e.preventDefault();
@@ -830,21 +832,26 @@ function dispatchPresenterAction(action) {
   }
 }
 
+function enforceFullscreenLock() {
+  if (appState.fullscreenLocked && !document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  }
+}
+
 function attachFullscreen() {
   const btn = document.getElementById("fullscreen-btn");
   if (!btn) return;
   let lastEscapeAttempt = 0;
-  let fullscreenLocked = false;
   const update = () => {
     btn.textContent = document.fullscreenElement ? "Exit Fullscreen" : "Fullscreen";
   };
   btn.addEventListener("click", async () => {
     try {
       if (!document.fullscreenElement) {
-        fullscreenLocked = true;
+        appState.fullscreenLocked = true;
         await document.documentElement.requestFullscreen();
       } else {
-        fullscreenLocked = false;
+        appState.fullscreenLocked = false;
         await document.exitFullscreen();
       }
     } catch (e) {
@@ -877,7 +884,7 @@ function attachFullscreen() {
         e.stopPropagation();
         // Best effort re-entry if browser still exits.
         setTimeout(() => {
-          if (!document.fullscreenElement && Date.now() - lastEscapeAttempt < 400 && fullscreenLocked) {
+          if (!document.fullscreenElement && Date.now() - lastEscapeAttempt < 400 && appState.fullscreenLocked) {
             document.documentElement.requestFullscreen().catch(() => {});
           }
         }, 50);
@@ -886,7 +893,7 @@ function attachFullscreen() {
     { capture: true }
   );
   document.addEventListener("fullscreenchange", () => {
-    if (!document.fullscreenElement && fullscreenLocked) {
+    if (!document.fullscreenElement && appState.fullscreenLocked) {
       document.documentElement.requestFullscreen().catch(() => {});
     }
   });
