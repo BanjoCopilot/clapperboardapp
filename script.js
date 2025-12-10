@@ -44,6 +44,7 @@ const appState = {
   holdProgress: 0,
   holdTimer: null,
   holdCallback: null,
+  holdAudio: null,
 };
 
 const MAPPER_STORAGE_KEY = "clapperboard-mapper";
@@ -1050,6 +1051,7 @@ function handlePresenterBack() {
 function startHoldProgress(callback) {
   appState.holdCallback = callback;
   appState.holdActive = true;
+  startHoldTone();
   if (!appState.holdTimer) {
     appState.holdTimer = setInterval(updateHoldProgress, 50);
   }
@@ -1057,6 +1059,7 @@ function startHoldProgress(callback) {
 
 function stopHoldProgress(forceReset = false) {
   appState.holdActive = false;
+  stopHoldTone();
   if (forceReset) {
     appState.holdProgress = 0;
     if (appState.holdTimer) {
@@ -1085,6 +1088,7 @@ function updateHoldProgress() {
       appState.holdTimer = null;
     }
     appState.holdActive = false;
+    stopHoldTone();
     appState.holdProgress = 0;
     const bar2 = document.getElementById("hold-bar-fill");
     if (bar2) bar2.style.width = "0%";
@@ -1092,6 +1096,37 @@ function updateHoldProgress() {
     appState.holdCallback = null;
     if (cb) cb();
   }
+}
+
+function startHoldTone() {
+  try {
+    const take = currentTake();
+    const rollNumber = take ? take.rolls.length + 1 : 1;
+    const freq = 200 + (rollNumber - 1) * 20;
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = freq;
+    gain.gain.value = 0.08;
+    osc.connect(gain).connect(ctx.destination);
+    osc.start();
+    appState.holdAudio = { ctx, osc, gain };
+  } catch (e) {
+    console.warn("Failed to start hold tone", e);
+  }
+}
+
+function stopHoldTone() {
+  const audio = appState.holdAudio;
+  if (!audio) return;
+  try {
+    audio.osc.stop();
+    audio.ctx.close();
+  } catch (e) {
+    console.warn("Failed to stop hold tone", e);
+  }
+  appState.holdAudio = null;
 }
 
 function buildExport() {
