@@ -850,6 +850,19 @@ function attachFullscreen() {
     }
   });
   document.addEventListener("fullscreenchange", update);
+  // Prevent accidental fullscreen exit on double-click; re-request if it happens.
+  document.addEventListener(
+    "dblclick",
+    (e) => {
+      if (document.fullscreenElement) {
+        e.preventDefault();
+        e.stopPropagation();
+        // Ensure we stay in fullscreen after a double-click.
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+    },
+    { capture: true }
+  );
   update();
 }
 
