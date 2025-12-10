@@ -961,40 +961,43 @@ function attachPresenterControls() {
     if (isTypingFocus()) return;
     enforceFullscreenLock();
     const mapped = actionFromCode(e.code);
-    if (appState.stage === "stage5" && (mapped === "back" || BACK_KEYS.has(e.code))) {
+    const defaultAction = NEXT_KEYS.has(e.code)
+      ? "next"
+      : BACK_KEYS.has(e.code)
+      ? "back"
+      : UP_KEYS.has(e.code)
+      ? "up"
+      : DOWN_KEYS.has(e.code)
+      ? "down"
+      : null;
+    // Default keys win over custom mapping to avoid mis-mapped buttons.
+    const action = defaultAction || mapped;
+
+    if (appState.stage === "stage5" && (action === "back")) {
       e.preventDefault();
       startPushToTalk();
       return;
     }
-    if (mapped) {
+    if (action) {
       e.preventDefault();
-      dispatchPresenterAction(mapped);
-      return;
-    }
-    if (UP_KEYS.has(e.code)) {
-      e.preventDefault();
-      dispatchPresenterAction("up");
-    } else if (DOWN_KEYS.has(e.code)) {
-      e.preventDefault();
-      dispatchPresenterAction("down");
-    } else if (NEXT_KEYS.has(e.code)) {
-      e.preventDefault();
-      dispatchPresenterAction("next");
-    } else if (BACK_KEYS.has(e.code)) {
-      e.preventDefault();
-      dispatchPresenterAction("back");
+      dispatchPresenterAction(action);
     }
   });
   document.addEventListener("keyup", (e) => {
     if (appState.stage === "stageMap") return;
     if (appState.stage === "stage6" && !NEXT_KEYS.has(e.code) && actionFromCode(e.code) !== "next") return;
     const mapped = actionFromCode(e.code);
-    if (appState.stage === "stage5" && (mapped === "back" || BACK_KEYS.has(e.code))) {
+    const defaultAction = NEXT_KEYS.has(e.code)
+      ? "next"
+      : BACK_KEYS.has(e.code)
+      ? "back"
+      : null;
+    const action = defaultAction || mapped;
+    if (appState.stage === "stage5" && action === "back") {
       e.preventDefault();
       stopPushToTalk();
       return;
     }
-    const action = mapped || (NEXT_KEYS.has(e.code) ? "next" : null);
     if (action === "next") {
       stopHoldProgress();
     }
