@@ -17,14 +17,10 @@ const templates = {
 };
 
 const rollColors = [
-  "#ff6b6b",
-  "#6c5ce7",
-  "#00b894",
-  "#fdcb6e",
-  "#74b9ff",
-  "#ff9ff3",
-  "#a29bfe",
-  "#55efc4",
+  "#ff0033", // vivid red
+  "#0066ff", // vivid blue
+  "#00e04f", // vivid green
+  "#b300ff", // vivid purple
 ];
 
 const appState = {
@@ -43,6 +39,9 @@ const appState = {
   mapperResults: {},
   selectedTakeIndex: 0,
   fullscreenLocked: false,
+  holdBackActive: false,
+  holdBackProgress: 0,
+  holdBackTimer: null,
 };
 
 const MAPPER_STORAGE_KEY = "clapperboard-mapper";
@@ -272,6 +271,12 @@ function cleanupStage() {
     document.removeEventListener("keydown", appState.mapperKeyHandler);
     appState.mapperKeyHandler = null;
   }
+  if (appState.holdBackTimer) {
+    clearInterval(appState.holdBackTimer);
+    appState.holdBackTimer = null;
+  }
+  appState.holdBackActive = false;
+  appState.holdBackProgress = 0;
 }
 
 function renderStage(stage) {
@@ -435,6 +440,9 @@ function renderStage2() {
   const rollNumber = take.rolls.length + 1;
   const color = rollColors[(rollNumber - 1) % rollColors.length];
   document.documentElement.style.setProperty("--roll-color", color);
+  appState.holdBackProgress = 0;
+  const bar = document.getElementById("hold-bar-fill");
+  if (bar) bar.style.width = "0%";
 
   document.getElementById("take-title").textContent = take.name;
   document.getElementById("roll-title").textContent = `Roll ${rollNumber} color reference`;
@@ -839,6 +847,14 @@ function attachPresenterControls() {
       dispatchPresenterAction("back");
     }
   });
+  document.addEventListener("keyup", (e) => {
+    if (appState.stage === "stageMap") return;
+    const mapped = actionFromCode(e.code);
+    const action = mapped || (BACK_KEYS.has(e.code) ? "back" : null);
+    if (action === "back") {
+      stopHoldBack();
+    }
+  });
 }
 
 function isTypingFocus() {
@@ -1005,10 +1021,11 @@ function handlePresenterDown() {
 }
 
 function handlePresenterBack() {
+  if (appState.stage === "stage2") {
+    startHoldBack();
+    return;
+  }
   switch (appState.stage) {
-    case "stage2":
-      goToStage("stage1");
-      break;
     case "stage3":
       goToStage("stage2");
       break;
@@ -1027,6 +1044,41 @@ function handlePresenterBack() {
       break;
     default:
       break;
+  }
+}
+
+function startHoldBack() {
+  appState.holdBackActive = true;
+  if (!appState.holdBackTimer) {
+    appState.holdBackTimer = setInterval(updateHoldBackProgress, 50);
+  }
+}
+
+function stopHoldBack() {
+  appState.holdBackActive = false;
+}
+
+function updateHoldBackProgress() {
+  const step = 50 / 5000; // 5 seconds to fill
+  if (appState.holdBackActive) {
+    appState.holdBackProgress = Math.min(1, appState.holdBackProgress + step);
+  } else {
+    appState.holdBackProgress = Math.max(0, appState.holdBackProgress - step);
+  }
+  const bar = document.getElementById("hold-bar-fill");
+  if (bar) {
+    bar.style.width = `${(appState.holdBackProgress * 100).toFixed(1)}%`;
+  }
+  if (appState.holdBackProgress >= 1) {
+    clearInterval(appState.holdBackTimer);
+    appState.holdBackTimer = null;
+    appState.holdBackActive = false;
+    appState.holdBackProgress = 0;
+    const bar2 = document.getElementById("hold-bar-fill");
+    if (bar2) bar2.style.width = "0%";
+    appState.currentTakeId = null;
+    stopTakeTimer();
+    goToStage("stage1");
   }
 }
 
