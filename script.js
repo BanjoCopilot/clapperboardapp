@@ -46,6 +46,8 @@ const appState = {
   holdCallback: null,
   holdAudio: null,
   audioCtx: null,
+  speechBase: "",
+  pushToTalkActive: false,
 };
 
 const MAPPER_STORAGE_KEY = "clapperboard-mapper";
@@ -528,7 +530,7 @@ function renderStage5() {
     if (appState.listening) {
       stopListening();
     } else {
-      startListening(notesText, statusEl, recordBtn);
+      startListening(notesText, statusEl, recordBtn, false);
     }
   });
 
@@ -742,7 +744,7 @@ function playReferenceTone(rollNumber) {
   }, 500);
 }
 
-function startListening(notesEl, statusEl, recordBtn) {
+function startListening(notesEl, statusEl, recordBtn, appendMode = false) {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRecognition) {
     statusEl.textContent = "Speech recognition not supported; use the text box.";
@@ -753,13 +755,15 @@ function startListening(notesEl, statusEl, recordBtn) {
   recognizer.continuous = true;
   recognizer.interimResults = true;
   recognizer.lang = "en-US";
+  appState.speechBase = appendMode ? notesEl.value.trim() : "";
 
   recognizer.onresult = (event) => {
     let transcript = "";
     for (let i = event.resultIndex; i < event.results.length; i++) {
       transcript += event.results[i][0].transcript;
     }
-    notesEl.value = transcript.trim();
+    const combined = (appState.speechBase + " " + transcript).trim();
+    notesEl.value = combined;
   };
 
   recognizer.onstart = () => {
@@ -792,6 +796,22 @@ function stopListening() {
     appState.recorder = null;
   }
   appState.listening = false;
+}
+
+function startPushToTalk() {
+  if (appState.listening) return;
+  const notesEl = document.getElementById("notes-text");
+  const statusEl = document.getElementById("rec-status");
+  const recordBtn = document.getElementById("record-toggle-btn");
+  if (!notesEl || !statusEl || !recordBtn) return;
+  appState.pushToTalkActive = true;
+  startListening(notesEl, statusEl, recordBtn, true);
+}
+
+function stopPushToTalk() {
+  if (!appState.pushToTalkActive) return;
+  appState.pushToTalkActive = false;
+  stopListening();
 }
 
 function updateStatus() {
@@ -831,6 +851,11 @@ function attachPresenterControls() {
     if (isTypingFocus()) return;
     enforceFullscreenLock();
     const mapped = actionFromCode(e.code);
+    if (appState.stage === "stage5" && (mapped === "back" || BACK_KEYS.has(e.code))) {
+      e.preventDefault();
+      startPushToTalk();
+      return;
+    }
     if (mapped) {
       e.preventDefault();
       dispatchPresenterAction(mapped);
@@ -853,6 +878,11 @@ function attachPresenterControls() {
   document.addEventListener("keyup", (e) => {
     if (appState.stage === "stageMap") return;
     const mapped = actionFromCode(e.code);
+    if (appState.stage === "stage5" && (mapped === "back" || BACK_KEYS.has(e.code))) {
+      e.preventDefault();
+      stopPushToTalk();
+      return;
+    }
     const action = mapped || (NEXT_KEYS.has(e.code) ? "next" : null);
     if (action === "next") {
       stopHoldProgress();
