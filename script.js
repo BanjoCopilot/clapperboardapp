@@ -117,7 +117,11 @@ async function loadTakesFromCsv() {
     const csvUrl = new URL("APP - APP.csv", window.location.href);
     const res = await fetch(csvUrl);
     const text = await res.text();
-    const rows = parseCsv(text, ";");
+    let rows = parseCsv(text, ";");
+    // Fallback to comma if semicolon produced too few columns
+    if ((rows[1]?.length || 0) < 5) {
+      rows = parseCsv(text, ",");
+    }
     // Skip top two rows (section labels + column labels)
     const dataRows = rows.slice(2).filter((r) => r.some((cell) => cell && cell.trim()));
     const takeMap = new Map();
@@ -284,6 +288,10 @@ function cleanupStage() {
   }
   if (!appState.currentTakeId) {
     stopTakeTimer();
+  }
+  // Reset to menu if no takes loaded to avoid blank screen
+  if (appState.stage === "stage1" && (!appState.takes || appState.takes.length === 0)) {
+    appState.takes = [createTake("Take 1")];
   }
   if (appState.mapperKeyHandler) {
     document.removeEventListener("keydown", appState.mapperKeyHandler);
@@ -725,7 +733,7 @@ function computeMetronomeConfig(take) {
   const bpmVal = take.metronome?.bpm || appState.bpm || 120;
   let beatsPerMeasure = 4;
   let denominator = 4;
-  const m = ts.match(/(\\d+)\\s*\\/\\s*(\\d+)/);
+  const m = ts.match(/(\d+)\s*\/\s*(\d+)/);
   if (m) {
     const num = parseInt(m[1], 10);
     const den = parseInt(m[2], 10);
