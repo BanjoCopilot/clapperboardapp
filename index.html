@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clapperboard App</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <header class="top-bar">
+      <div class="brand">Clapperboard</div>
+      <div class="status">
+        <span id="status-stage">Menu</span>
+        <span id="status-take"></span>
+        <span id="status-roll"></span>
+        <span id="status-timer"></span>
+      </div>
+    </header>
+
+    <main id="stage-container">
+      <!-- Stage content injected via JS -->
+    </main>
+
+    <footer class="bottom-bar">
+      <button id="export-btn" class="ghost">Export Session File</button>
+    </footer>
+  </div>
+
+  <template id="stage1-template">
+    <section class="stage stage-menu">
+      <div class="panel">
+        <h1>Select a Take</h1>
+        <div class="take-list" id="take-list"></div>
+        <div class="new-take">
+          <input type="text" id="new-take-name" placeholder="New take name">
+          <button id="add-take-btn">Add Take</button>
+        </div>
+        <div class="mapper">
+          <button id="open-mapper-btn" class="ghost">Controller Mapper (Exbom)</button>
+          <p class="hint small">Map your presenter buttons to see which key codes they send.</p>
+        </div>
+      </div>
+    </section>
+  </template>
+
+  <template id="stage2-template">
+    <section class="stage stage-info">
+      <div class="panel">
+        <div class="header-row">
+          <div>
+            <p class="section-label overline">Music</p>
+            <h1 id="take-title"></h1>
+            <p id="roll-title" class="roll-label"></p>
+          </div>
+          <div class="timer-block">
+            <div class="timer-label">Take Timer</div>
+            <div id="take-timer" class="timer-display">00:00.0</div>
+          </div>
+        </div>
+
+        <div class="info-sections">
+          <div class="info-block">
+            <div class="section-label">Music</div>
+            <div class="info-row"><span>Hack</span><span id="info-hack"></span></div>
+            <div class="info-row"><span>RM</span><span id="info-rm"></span></div>
+            <div class="info-row"><span>M</span><span id="info-m"></span></div>
+            <div class="info-note" id="info-music-notes"></div>
+          </div>
+
+          <div class="info-block">
+            <div class="section-label">Video/Audio</div>
+            <div class="info-row"><span>Take</span><span id="info-take"></span></div>
+            <div class="info-row"><span>Set</span><span id="info-set"></span></div>
+            <div class="info-row"><span>Lights</span><span id="info-lights"></span></div>
+            <div class="info-note" id="info-video-notes"></div>
+          </div>
+        </div>
+
+        <div class="info-block schedule-block">
+          <div class="section-label">Schedule</div>
+          <div class="info-row"><span>Dia</span><span id="info-dia"></span></div>
+          <div class="info-row"><span>Hora</span><span id="info-hora"></span></div>
+          <div class="info-row"><span>Rec time</span><span id="info-rec"></span></div>
+        </div>
+
+        <p class="hint">Each roll gets a unique color and reference tone.</p>
+        <div class="controls">
+          <button id="confirm-take-btn">Confirm &amp; Countdown</button>
+          <button id="back-to-menu-btn" class="ghost">Back to Menu</button>
+        </div>
+      </div>
+    </section>
+  </template>
+
+  <template id="stage3-template">
+    <section class="stage stage-countdown">
+      <div class="panel">
+        <h1>Pre-roll Countdown</h1>
+        <div class="countdown">
+          <div id="countdown-visual" class="pulse-light"></div>
+          <div id="countdown-text" class="countdown-text">Ready…</div>
+        </div>
+        <label class="inline">
+          BPM:
+          <input type="number" id="bpm-input" min="40" max="240" step="1">
+        </label>
+      </div>
+    </section>
+  </template>
+
+  <template id="stage4-template">
+    <section class="stage stage-chroma">
+      <div class="panel chroma">
+        <h1>Chroma Background</h1>
+        <p>Use this for keying. Click when ready to roll.</p>
+        <button id="to-silence-btn">Go to Silence Screen</button>
+      </div>
+    </section>
+  </template>
+
+  <template id="stage4b-template">
+    <section class="stage stage-silence">
+      <div class="panel">
+        <h1>CUT — Silence Please</h1>
+        <p>This marks the start timecode for the roll.</p>
+        <div class="timecode">
+          <span class="label">Roll start @</span>
+          <span id="roll-start-code"></span>
+        </div>
+        <button id="to-notes-btn">Proceed to Notes</button>
+      </div>
+    </section>
+  </template>
+
+  <template id="stage5-template">
+    <section class="stage stage-notes">
+      <div class="panel">
+        <h1>Voice Notes</h1>
+        <p>Speak your notes; they will be transcribed if supported by your browser.</p>
+        <div class="recorder">
+          <button id="record-toggle-btn">Start Listening</button>
+          <span id="rec-status" class="rec-status">Idle</span>
+        </div>
+        <textarea id="notes-text" rows="6" placeholder="Fallback: type notes here"></textarea>
+        <div class="controls">
+          <button id="complete-roll-btn">Continue</button>
+        </div>
+      </div>
+    </section>
+  </template>
+
+  <template id="stage6-template">
+    <section class="stage stage-complete">
+      <div class="panel">
+        <h1>Roll Saved</h1>
+        <p>Choose your next action.</p>
+        <div class="controls">
+          <button id="another-roll-btn">Another Roll</button>
+          <button id="finish-take-btn" class="hold">Hold to Finish Take</button>
+        </div>
+        <p class="hint small">Hold the button for 2 seconds to prevent accidental completion.</p>
+      </div>
+    </section>
+  </template>
+
+  <template id="stageMap-template">
+    <section class="stage stage-map">
+      <div class="panel">
+        <h1>Controller Mapper</h1>
+        <p>Click a slot, press the presenter button. When we detect a key, the slot turns green.</p>
+        <div class="controls mapper-grid">
+          <button id="map-right-btn">Map: Page Right</button>
+          <button id="map-left-btn">Map: Page Left</button>
+          <button id="map-center-btn">Map: Center/Laser</button>
+          <button id="map-up-btn">Map: Up</button>
+          <button id="map-down-btn">Map: Down</button>
+        </div>
+        <div class="controls">
+          <button id="map-done-btn" class="ghost">Done &amp; Back</button>
+        </div>
+        <div class="hint small" id="map-status">Waiting for selection…</div>
+      </div>
+    </section>
+  </template>
+
+  <script src="script.js"></script>
+</body>
+</html>

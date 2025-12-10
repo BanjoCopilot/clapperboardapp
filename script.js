@@ -1,0 +1,957 @@
+const stageContainer = document.getElementById("stage-container");
+const statusStage = document.getElementById("status-stage");
+const statusTake = document.getElementById("status-take");
+const statusRoll = document.getElementById("status-roll");
+const statusTimer = document.getElementById("status-timer");
+const exportBtn = document.getElementById("export-btn");
+
+const templates = {
+  stage1: document.getElementById("stage1-template"),
+  stage2: document.getElementById("stage2-template"),
+  stage3: document.getElementById("stage3-template"),
+  stage4: document.getElementById("stage4-template"),
+  stage4b: document.getElementById("stage4b-template"),
+  stage5: document.getElementById("stage5-template"),
+  stage6: document.getElementById("stage6-template"),
+  stageMap: document.getElementById("stageMap-template"),
+};
+
+const rollColors = [
+  "#ff6b6b",
+  "#6c5ce7",
+  "#00b894",
+  "#fdcb6e",
+  "#74b9ff",
+  "#ff9ff3",
+  "#a29bfe",
+  "#55efc4",
+];
+
+const appState = {
+  takes: [],
+  currentTakeId: null,
+  stage: "stage1",
+  takeTimerInterval: null,
+  countdownInterval: null,
+  countdownBeatsRemaining: 0,
+  bpm: 120,
+  rollStartCode: null,
+  recorder: null,
+  listening: false,
+  mapperKeyHandler: null,
+  mapperWaiting: null,
+  mapperResults: {},
+  selectedTakeIndex: 0,
+};
+
+const MAPPER_STORAGE_KEY = "clapperboard-mapper";
+
+async function init() {
+  await loadTakesFromCsv();
+  loadSavedMapping();
+  attachExport();
+  attachPresenterControls();
+  goToStage("stage1");
+}
+
+function createTake(name) {
+  return {
+    id: crypto.randomUUID ? crypto.randomUUID() : `take-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+    name,
+    startedAt: null,
+    rolls: [],
+  };
+}
+
+function createTakeFromRow(row, takeNumber) {
+  return {
+    id: `take-${takeNumber}`,
+    name: `Take ${takeNumber}`,
+    takeNumber,
+    startedAt: null,
+    rolls: [],
+    music: {
+      hack: row[0] || "",
+      rm: row[1] || "",
+      m: row[2] || "",
+      notes: row[3] || "",
+    },
+    video: {
+      take: row[4] || "",
+      set: row[5] || "",
+      lights: row[6] || "",
+      notes: row[7] || "",
+    },
+    schedule: {
+      dia: row[8] || "",
+      hora: row[9] || "",
+      recTime: row[10] || "",
+    },
+  };
+}
+
+function persist() {
+  localStorage.setItem("clapperboard-takes", JSON.stringify(appState.takes));
+}
+
+async function loadTakesFromCsv() {
+  try {
+    const csvUrl = new URL("APP - APP.csv", window.location.href);
+    const res = await fetch(csvUrl);
+    const text = await res.text();
+    const rows = parseCsv(text);
+    // Skip top two rows (section labels + column labels)
+    const dataRows = rows.slice(2).filter((r) => r.some((cell) => cell && cell.trim()));
+    const takeMap = new Map();
+    dataRows.forEach((row) => {
+      const takeLabel = (row[4] || "").trim();
+      const match = takeLabel.match(/take\s*(\d+)/i);
+      const num = match ? parseInt(match[1], 10) : null;
+      if (Number.isFinite(num) && num >= 1 && num <= 64 && !takeMap.has(num)) {
+        takeMap.set(num, createTakeFromRow(row, num));
+      }
+    });
+    const ordered = Array.from(takeMap.keys()).sort((a, b) => a - b);
+    appState.takes = ordered.map((n) => takeMap.get(n)).slice(0, 64);
+    mergeSavedRolls();
+    if (appState.takes.length === 0) {
+      appState.takes = [createTake("Take 1")];
+    }
+    persist();
+  } catch (e) {
+    console.error("Failed to load CSV, falling back to stored/local takes.", e);
+    const stored = localStorage.getItem("clapperboard-takes");
+    if (stored) {
+      try {
+        appState.takes = JSON.parse(stored);
+      } catch {
+        appState.takes = [createTake("Take 1")];
+      }
+    } else {
+      appState.takes = [createTake("Take 1")];
+    }
+  }
+}
+
+function mergeSavedRolls() {
+  const stored = localStorage.getItem("clapperboard-takes");
+  if (!stored) return;
+  try {
+    const saved = JSON.parse(stored);
+    appState.takes.forEach((t) => {
+      const match = saved.find((s) => s.id === t.id || s.name === t.name);
+      if (match) {
+        t.rolls = match.rolls || [];
+        t.startedAt = match.startedAt || null;
+      }
+    });
+  } catch (e) {
+    console.warn("Could not merge saved rolls", e);
+  }
+}
+
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let field = "";
+  let inQuotes = false;
+  let i = 0;
+
+  while (i < text.length) {
+    const char = text[i];
+    const next = text[i + 1];
+
+    if (inQuotes) {
+      if (char === '"' && next === '"') {
+        field += '"';
+        i += 2;
+        continue;
+      }
+      if (char === '"') {
+        inQuotes = false;
+        i += 1;
+        continue;
+      }
+      field += char;
+      i += 1;
+      continue;
+    }
+
+    if (char === '"') {
+      inQuotes = true;
+      i += 1;
+      continue;
+    }
+
+    if (char === ",") {
+      row.push(field);
+      field = "";
+      i += 1;
+      continue;
+    }
+
+    if (char === "\n") {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = "";
+      i += 1;
+      continue;
+    }
+
+    if (char === "\r" && next === "\n") {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = "";
+      i += 2;
+      continue;
+    }
+
+    if (char === "\r") {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = "";
+      i += 1;
+      continue;
+    }
+
+    field += char;
+    i += 1;
+  }
+  row.push(field);
+  rows.push(row);
+  return rows;
+}
+
+function goToStage(stage) {
+  cleanupStage();
+  appState.stage = stage;
+  statusStage.textContent = stageLabel(stage);
+  renderStage(stage);
+}
+
+function stageLabel(stage) {
+  switch (stage) {
+    case "stage1":
+      return "Menu";
+    case "stage2":
+      return "Take Info";
+    case "stage3":
+      return "Countdown";
+    case "stage4":
+      return "Chroma";
+    case "stage4b":
+      return "Silence";
+    case "stage5":
+      return "Voice Notes";
+    case "stage6":
+      return "Complete";
+    case "stageMap":
+      return "Mapper";
+    default:
+      return stage;
+  }
+}
+
+function cleanupStage() {
+  if (appState.countdownInterval) {
+    clearInterval(appState.countdownInterval);
+    appState.countdownInterval = null;
+  }
+  if (appState.stage !== "stage5") {
+    stopListening();
+  }
+  if (!appState.currentTakeId) {
+    stopTakeTimer();
+  }
+  if (appState.mapperKeyHandler) {
+    document.removeEventListener("keydown", appState.mapperKeyHandler);
+    appState.mapperKeyHandler = null;
+  }
+}
+
+function renderStage(stage) {
+  const tpl = templates[stage];
+  if (!tpl) return;
+  const view = tpl.content.cloneNode(true);
+  stageContainer.innerHTML = "";
+  stageContainer.appendChild(view);
+  updateStatus();
+
+  switch (stage) {
+    case "stage1":
+      renderStage1();
+      break;
+    case "stage2":
+      renderStage2();
+      break;
+    case "stage3":
+      renderStage3();
+      break;
+    case "stage4":
+      renderStage4();
+      break;
+    case "stage4b":
+      renderStage4b();
+      break;
+    case "stage5":
+      renderStage5();
+      break;
+    case "stage6":
+      renderStage6();
+      break;
+    case "stageMap":
+      renderStageMap();
+      break;
+  }
+}
+
+function renderStage1() {
+  const listEl = document.getElementById("take-list");
+  listEl.innerHTML = "";
+  if (appState.selectedTakeIndex >= appState.takes.length) {
+    appState.selectedTakeIndex = 0;
+  }
+  appState.takes.forEach((take, idx) => {
+    const card = document.createElement("div");
+    card.className = "take-card";
+    if (idx === appState.selectedTakeIndex) {
+      card.classList.add("selected");
+    }
+    card.innerHTML = `
+      <h3>${take.name}</h3>
+      <div class="meta">${(take.music && take.music.hack) || ""}</div>
+      <div class="meta">${(take.schedule && take.schedule.dia) || ""} ${(take.schedule && take.schedule.hora) || ""}</div>
+    `;
+    card.addEventListener("click", () => {
+      selectTake(idx);
+      appState.currentTakeId = take.id;
+      ensureTakeStart();
+      goToStage("stage2");
+    });
+    card.dataset.index = idx;
+    listEl.appendChild(card);
+  });
+
+  const addBtn = document.getElementById("add-take-btn");
+  const input = document.getElementById("new-take-name");
+  addBtn.addEventListener("click", () => {
+    const name = input.value.trim();
+    if (!name) return;
+    const newTake = createTake(name);
+    appState.takes.push(newTake);
+    persist();
+    input.value = "";
+    renderStage("stage1");
+  });
+
+  const mapperBtn = document.getElementById("open-mapper-btn");
+  mapperBtn.addEventListener("click", () => {
+    goToStage("stageMap");
+  });
+}
+
+function selectTake(index) {
+  appState.selectedTakeIndex = clamp(index, 0, Math.max(appState.takes.length - 1, 0));
+  const cards = Array.from(document.querySelectorAll(".take-card"));
+  cards.forEach((card, idx) => {
+    card.classList.toggle("selected", idx === appState.selectedTakeIndex);
+    if (idx === appState.selectedTakeIndex) {
+      card.scrollIntoView({ block: "nearest" });
+    }
+  });
+}
+
+function goToSelectedTake() {
+  const take = appState.takes[appState.selectedTakeIndex];
+  if (!take) return;
+  appState.currentTakeId = take.id;
+  ensureTakeStart();
+  goToStage("stage2");
+}
+
+function ensureTakeStart() {
+  const take = currentTake();
+  if (!take.startedAt) {
+    take.startedAt = Date.now();
+    persist();
+  }
+  startTakeTimer();
+}
+
+function renderStage2() {
+  const take = currentTake();
+  if (!take) return;
+  ensureTakeStart();
+
+  const rollNumber = take.rolls.length + 1;
+  const color = rollColors[(rollNumber - 1) % rollColors.length];
+  document.documentElement.style.setProperty("--roll-color", color);
+
+  document.getElementById("take-title").textContent = take.name;
+  document.getElementById("roll-title").textContent = `Roll ${rollNumber} color reference`;
+
+  setInfoText("info-hack", take.music?.hack);
+  setInfoText("info-rm", take.music?.rm);
+  setInfoText("info-m", take.music?.m);
+  setInfoText("info-music-notes", take.music?.notes, true);
+
+  setInfoText("info-take", take.video?.take);
+  setInfoText("info-set", take.video?.set);
+  setInfoText("info-lights", take.video?.lights);
+  setInfoText("info-video-notes", take.video?.notes, true);
+
+  setInfoText("info-dia", take.schedule?.dia);
+  setInfoText("info-hora", take.schedule?.hora);
+  setInfoText("info-rec", take.schedule?.recTime);
+
+  const confirmBtn = document.getElementById("confirm-take-btn");
+  confirmBtn.addEventListener("click", () => {
+    appState.rollStartCode = null;
+    goToStage("stage3");
+    playReferenceTone(rollNumber);
+  });
+
+  const backBtn = document.getElementById("back-to-menu-btn");
+  backBtn.addEventListener("click", () => {
+    goToStage("stage1");
+  });
+
+  updateTimerDisplay();
+}
+
+function renderStage3() {
+  const take = currentTake();
+  if (!take) return;
+  const bpmInput = document.getElementById("bpm-input");
+  bpmInput.value = appState.bpm;
+  bpmInput.addEventListener("change", (e) => {
+    appState.bpm = clamp(parseInt(e.target.value, 10) || 120, 40, 240);
+    bpmInput.value = appState.bpm;
+  });
+
+  const beatsTotal = 8; // two measures of 4/4
+  appState.countdownBeatsRemaining = beatsTotal;
+  updateCountdownUI(beatsTotal);
+  const interval = 60000 / appState.bpm;
+
+  appState.countdownInterval = setInterval(() => {
+    appState.countdownBeatsRemaining -= 1;
+    updateCountdownUI(appState.countdownBeatsRemaining);
+    blinkPulse();
+    if (appState.countdownBeatsRemaining <= 0) {
+      clearInterval(appState.countdownInterval);
+      appState.countdownInterval = null;
+      goToStage("stage4");
+    }
+  }, interval);
+}
+
+function renderStage4() {
+  const btn = document.getElementById("to-silence-btn");
+  btn.addEventListener("click", () => {
+    appState.rollStartCode = formatTimecode(Date.now() - currentTake().startedAt);
+    goToStage("stage4b");
+  });
+}
+
+function renderStage4b() {
+  const codeEl = document.getElementById("roll-start-code");
+  codeEl.textContent = appState.rollStartCode || "00:00.0";
+  const btn = document.getElementById("to-notes-btn");
+  btn.addEventListener("click", () => {
+    goToStage("stage5");
+  });
+}
+
+function renderStage5() {
+  const recordBtn = document.getElementById("record-toggle-btn");
+  const notesText = document.getElementById("notes-text");
+  const statusEl = document.getElementById("rec-status");
+
+  recordBtn.addEventListener("click", () => {
+    if (appState.listening) {
+      stopListening();
+    } else {
+      startListening(notesText, statusEl, recordBtn);
+    }
+  });
+
+  const completeBtn = document.getElementById("complete-roll-btn");
+  completeBtn.addEventListener("click", () => {
+    stopListening();
+    saveRoll(notesText.value);
+    goToStage("stage6");
+  });
+}
+
+function renderStage6() {
+  const anotherBtn = document.getElementById("another-roll-btn");
+  anotherBtn.addEventListener("click", () => {
+    goToStage("stage2");
+  });
+
+  const finishBtn = document.getElementById("finish-take-btn");
+  let holdTimer = null;
+  finishBtn.addEventListener("pointerdown", () => {
+    holdTimer = setTimeout(() => {
+      appState.currentTakeId = null;
+      goToStage("stage1");
+      stopTakeTimer();
+    }, 2000);
+  });
+  finishBtn.addEventListener("pointerup", () => {
+    if (holdTimer) clearTimeout(holdTimer);
+  });
+  finishBtn.addEventListener("pointerleave", () => {
+    if (holdTimer) clearTimeout(holdTimer);
+  });
+}
+
+function renderStageMap() {
+  appState.mapperResults = {};
+  appState.mapperWaiting = null;
+  const status = document.getElementById("map-status");
+  const setStatus = (text) => {
+    if (status) status.textContent = text;
+  };
+
+  const slots = [
+    { id: "map-right-btn", name: "right" },
+    { id: "map-left-btn", name: "left" },
+    { id: "map-center-btn", name: "center" },
+    { id: "map-up-btn", name: "up" },
+    { id: "map-down-btn", name: "down" },
+  ];
+
+  slots.forEach((slot) => {
+    const btn = document.getElementById(slot.id);
+    if (!btn) return;
+    btn.classList.remove("mapped");
+    btn.textContent = `Map: ${btn.textContent.split(":")[1].trim()}`;
+    btn.addEventListener("click", () => {
+      appState.mapperWaiting = slot.name;
+      setStatus(`Press the ${slot.name.toUpperCase()} button on your presenter…`);
+    });
+  });
+
+  const doneBtn = document.getElementById("map-done-btn");
+  doneBtn.addEventListener("click", () => {
+    console.log("Presenter mapping results:", appState.mapperResults);
+    saveMapping();
+    goToStage("stage1");
+  });
+
+  appState.mapperKeyHandler = (e) => {
+    if (!appState.mapperWaiting) return;
+    e.preventDefault();
+    const slotName = appState.mapperWaiting;
+    appState.mapperResults[slotName] = { code: e.code, key: e.key };
+    const slot = slots.find((s) => s.name === slotName);
+    if (slot) {
+      const btn = document.getElementById(slot.id);
+      if (btn) {
+        btn.classList.add("mapped");
+        btn.textContent = `${slot.name.toUpperCase()}: ${e.code} (${e.key})`;
+      }
+    }
+    saveMapping();
+    setStatus(`Captured ${slotName.toUpperCase()}: code=${e.code}, key=${e.key}. Select another slot.`);
+    appState.mapperWaiting = null;
+  };
+
+  document.addEventListener("keydown", appState.mapperKeyHandler);
+}
+
+function saveMapping() {
+  try {
+    localStorage.setItem(MAPPER_STORAGE_KEY, JSON.stringify(appState.mapperResults));
+  } catch (e) {
+    console.warn("Could not save mapping", e);
+  }
+}
+
+function loadSavedMapping() {
+  try {
+    const raw = localStorage.getItem(MAPPER_STORAGE_KEY);
+    if (raw) {
+      appState.mapperResults = JSON.parse(raw);
+    }
+  } catch (e) {
+    console.warn("Could not load saved mapping", e);
+  }
+}
+
+function startTakeTimer() {
+  if (appState.takeTimerInterval) return;
+  appState.takeTimerInterval = setInterval(updateTimerDisplay, 100);
+}
+
+function stopTakeTimer() {
+  if (appState.takeTimerInterval) {
+    clearInterval(appState.takeTimerInterval);
+    appState.takeTimerInterval = null;
+  }
+  statusTimer.textContent = "";
+}
+
+function updateTimerDisplay() {
+  const take = currentTake();
+  if (!take || !take.startedAt) {
+    statusTimer.textContent = "";
+    return;
+  }
+  const elapsed = Date.now() - take.startedAt;
+  const display = formatTimecode(elapsed);
+  statusTimer.textContent = display;
+  const timerEl = document.getElementById("take-timer");
+  if (timerEl) timerEl.textContent = display;
+}
+
+function formatTimecode(ms) {
+  const totalSeconds = ms / 1000;
+  const minutes = Math.floor(totalSeconds / 60)
+    .toString()
+    .padStart(2, "0");
+  const seconds = (totalSeconds % 60).toFixed(1).padStart(4, "0");
+  return `${minutes}:${seconds}`;
+}
+
+function setInfoText(id, value, allowMultiLine = false) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const safe = value || "";
+  if (allowMultiLine) {
+    el.textContent = safe;
+  } else {
+    el.textContent = safe.replace(/\s+/g, " ").trim();
+  }
+}
+
+function updateCountdownUI(beatsRemaining) {
+  const textEl = document.getElementById("countdown-text");
+  if (!textEl) return;
+  if (beatsRemaining <= 0) {
+    textEl.textContent = "Go!";
+  } else {
+    textEl.textContent = `${beatsRemaining} beats`;
+  }
+}
+
+function blinkPulse() {
+  const pulse = document.getElementById("countdown-visual");
+  if (!pulse) return;
+  pulse.animate([{ transform: "scale(1.1)" }, { transform: "scale(1)" }], {
+    duration: 120,
+    iterations: 1,
+  });
+}
+
+function currentTake() {
+  return appState.takes.find((t) => t.id === appState.currentTakeId);
+}
+
+function saveRoll(notes) {
+  const take = currentTake();
+  if (!take) return;
+  const rollNumber = take.rolls.length + 1;
+  const color = rollColors[(rollNumber - 1) % rollColors.length];
+  const startCode = appState.rollStartCode || formatTimecode(Date.now() - take.startedAt);
+  take.rolls.push({
+    roll: rollNumber,
+    color,
+    startCode,
+    notes: notes.trim(),
+    createdAt: new Date().toISOString(),
+  });
+  persist();
+}
+
+function clamp(v, min, max) {
+  return Math.max(min, Math.min(max, v));
+}
+
+function playReferenceTone(rollNumber) {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.frequency.value = 320 + rollNumber * 30;
+  gain.gain.value = 0.1;
+  osc.connect(gain).connect(ctx.destination);
+  osc.start();
+  setTimeout(() => {
+    osc.stop();
+    ctx.close();
+  }, 500);
+}
+
+function startListening(notesEl, statusEl, recordBtn) {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    statusEl.textContent = "Speech recognition not supported; use the text box.";
+    return;
+  }
+
+  const recognizer = new SpeechRecognition();
+  recognizer.continuous = true;
+  recognizer.interimResults = true;
+  recognizer.lang = "en-US";
+
+  recognizer.onresult = (event) => {
+    let transcript = "";
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      transcript += event.results[i][0].transcript;
+    }
+    notesEl.value = transcript.trim();
+  };
+
+  recognizer.onstart = () => {
+    appState.listening = true;
+    appState.recorder = recognizer;
+    statusEl.textContent = "Listening…";
+    recordBtn.textContent = "Stop Listening";
+  };
+
+  recognizer.onend = () => {
+    appState.listening = false;
+    appState.recorder = null;
+    statusEl.textContent = "Idle";
+    recordBtn.textContent = "Start Listening";
+  };
+
+  recognizer.onerror = () => {
+    appState.listening = false;
+    appState.recorder = null;
+    statusEl.textContent = "Speech recognition error";
+    recordBtn.textContent = "Start Listening";
+  };
+
+  recognizer.start();
+}
+
+function stopListening() {
+  if (appState.recorder) {
+    appState.recorder.stop();
+    appState.recorder = null;
+  }
+  appState.listening = false;
+}
+
+function updateStatus() {
+  const take = currentTake();
+  statusTake.textContent = take ? take.name : "";
+  if (take) {
+    statusRoll.textContent = `Roll ${take.rolls.length + 1}`;
+  } else {
+    statusRoll.textContent = "";
+  }
+}
+
+function attachExport() {
+  exportBtn.addEventListener("click", () => {
+    const content = buildExport();
+    const blob = new Blob([content], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `clapperboard-session-${new Date().toISOString().slice(0, 10)}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+}
+
+// Presenter remote / keyboard navigation support
+const NEXT_KEYS = new Set(["ArrowRight", "PageDown", "Space", "Enter", "NumpadEnter"]);
+const BACK_KEYS = new Set(["ArrowLeft", "PageUp", "Escape", "Backspace"]);
+const UP_KEYS = new Set(["ArrowUp", "VolumeUp"]);
+const DOWN_KEYS = new Set(["ArrowDown", "VolumeDown"]);
+
+function attachPresenterControls() {
+  document.addEventListener("keydown", (e) => {
+    if (appState.stage === "stageMap") return;
+    if (isTypingFocus()) return;
+    const mapped = actionFromCode(e.code);
+    if (mapped) {
+      e.preventDefault();
+      dispatchPresenterAction(mapped);
+      return;
+    }
+    if (UP_KEYS.has(e.code)) {
+      e.preventDefault();
+      dispatchPresenterAction("up");
+    } else if (DOWN_KEYS.has(e.code)) {
+      e.preventDefault();
+      dispatchPresenterAction("down");
+    } else if (NEXT_KEYS.has(e.code)) {
+      e.preventDefault();
+      dispatchPresenterAction("next");
+    } else if (BACK_KEYS.has(e.code)) {
+      e.preventDefault();
+      dispatchPresenterAction("back");
+    }
+  });
+}
+
+function isTypingFocus() {
+  const active = document.activeElement;
+  if (!active) return false;
+  const tag = active.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || active.isContentEditable;
+}
+
+function actionFromCode(code) {
+  const map = appState.mapperResults || {};
+  if (map.up && map.up.code === code) return "up";
+  if (map.down && map.down.code === code) return "down";
+  if (map.right && map.right.code === code) return "next";
+  if (map.left && map.left.code === code) return "back";
+  return null;
+}
+
+function dispatchPresenterAction(action) {
+  switch (action) {
+    case "up":
+      handlePresenterUp();
+      break;
+    case "down":
+      handlePresenterDown();
+      break;
+    case "next":
+      handlePresenterNext();
+      break;
+    case "back":
+      handlePresenterBack();
+      break;
+    default:
+      break;
+  }
+}
+
+function handlePresenterNext() {
+  switch (appState.stage) {
+    case "stage1": {
+      goToSelectedTake();
+      break;
+    }
+    case "stage2": {
+      appState.rollStartCode = null;
+      const take = currentTake();
+      const rollNumber = take ? take.rolls.length + 1 : 1;
+      goToStage("stage3");
+      playReferenceTone(rollNumber);
+      break;
+    }
+    case "stage3": {
+      // Skip countdown and move on if the presenter requests next.
+      goToStage("stage4");
+      break;
+    }
+    case "stage4": {
+      const take = currentTake();
+      if (take && take.startedAt) {
+        appState.rollStartCode = formatTimecode(Date.now() - take.startedAt);
+      }
+      goToStage("stage4b");
+      break;
+    }
+    case "stage4b":
+      goToStage("stage5");
+      break;
+    case "stage5": {
+      const notesEl = document.getElementById("notes-text");
+      const notes = notesEl ? notesEl.value : "";
+      stopListening();
+      saveRoll(notes);
+      goToStage("stage6");
+      break;
+    }
+    case "stage6":
+      goToStage("stage2");
+      break;
+    default:
+      break;
+  }
+}
+
+function handlePresenterUp() {
+  if (appState.stage === "stage1") {
+    const nextIndex = Math.max(0, appState.selectedTakeIndex - 1);
+    selectTake(nextIndex);
+  }
+}
+
+function handlePresenterDown() {
+  if (appState.stage === "stage1") {
+    const nextIndex = Math.min(appState.takes.length - 1, appState.selectedTakeIndex + 1);
+    selectTake(nextIndex);
+  }
+}
+
+function handlePresenterBack() {
+  switch (appState.stage) {
+    case "stage2":
+      goToStage("stage1");
+      break;
+    case "stage3":
+      goToStage("stage2");
+      break;
+    case "stage4":
+      goToStage("stage2");
+      break;
+    case "stage4b":
+      goToStage("stage4");
+      break;
+    case "stage5":
+      stopListening();
+      goToStage("stage4b");
+      break;
+    case "stage6":
+      goToStage("stage5");
+      break;
+    default:
+      break;
+  }
+}
+
+function buildExport() {
+  let lines = [];
+  lines.push("Clapperboard Session");
+  lines.push(`Exported: ${new Date().toLocaleString()}`);
+  lines.push("");
+  appState.takes.forEach((take) => {
+    lines.push(`Take: ${take.name}`);
+    lines.push(`Started: ${take.startedAt ? new Date(take.startedAt).toLocaleString() : "Not started"}`);
+    if (take.music || take.video || take.schedule) {
+      lines.push("  Music");
+      lines.push(`    Hack: ${take.music?.hack || ""}`);
+      lines.push(`    RM: ${take.music?.rm || ""}`);
+      lines.push(`    M: ${take.music?.m || ""}`);
+      if (take.music?.notes) lines.push(`    Notes: ${take.music.notes}`);
+      lines.push("  Video/Audio");
+      lines.push(`    Take: ${take.video?.take || ""}`);
+      lines.push(`    Set: ${take.video?.set || ""}`);
+      lines.push(`    Lights: ${take.video?.lights || ""}`);
+      if (take.video?.notes) lines.push(`    Notes: ${take.video.notes}`);
+      lines.push("  Schedule");
+      lines.push(`    Dia: ${take.schedule?.dia || ""}`);
+      lines.push(`    Hora: ${take.schedule?.hora || ""}`);
+      lines.push(`    Rec time: ${take.schedule?.recTime || ""}`);
+    }
+    if (take.rolls.length === 0) {
+      lines.push("  No rolls recorded.");
+    } else {
+      take.rolls.forEach((r) => {
+        lines.push(`  Roll ${r.roll}`);
+        lines.push(`    Start: ${r.startCode}`);
+        lines.push(`    Color: ${r.color}`);
+        lines.push(`    Notes: ${r.notes || "(none)"}`);
+      });
+    }
+    lines.push("");
+  });
+  return lines.join("\n");
+}
+
+init();
