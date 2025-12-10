@@ -969,8 +969,8 @@ function attachPresenterControls() {
       : DOWN_KEYS.has(e.code)
       ? "down"
       : null;
-    // Use mapped keys first (as set in mapper), fall back to physical arrows.
-    const action = mapped || defaultAction;
+    // Physical arrows take priority; mappings are used when no default is present.
+    const action = defaultAction || mapped;
 
     if (appState.stage === "stage5" && action === "back") {
       e.preventDefault();
@@ -991,7 +991,7 @@ function attachPresenterControls() {
       : BACK_KEYS.has(e.code)
       ? "back"
       : null;
-    const action = mapped || defaultAction;
+    const action = defaultAction || mapped;
     if (appState.stage === "stage5" && action === "back") {
       e.preventDefault();
       stopPushToTalk();
