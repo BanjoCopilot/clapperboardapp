@@ -1108,9 +1108,12 @@ function startHoldTone() {
     const gain = ctx.createGain();
     osc.type = "sine";
     osc.frequency.value = freq;
-    gain.gain.value = 0.08;
+    gain.gain.value = 0.95; // near clipping
     osc.connect(gain).connect(ctx.destination);
-    osc.start();
+    osc.start(0);
+    if (ctx.state === "suspended") {
+      ctx.resume().catch(() => {});
+    }
     appState.holdAudio = { ctx, osc, gain };
   } catch (e) {
     console.warn("Failed to start hold tone", e);
