@@ -122,6 +122,16 @@ h1 {
   box-shadow: 0 10px 24px rgba(90, 123, 255, 0.25);
 }
 
+.take-card.status-good {
+  background: #103018;
+  border-color: #1f6b30;
+}
+
+.take-card.status-bad {
+  background: #301212;
+  border-color: #6b1f1f;
+}
+
 .take-card h3 {
   margin: 0;
 }
