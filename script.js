@@ -889,11 +889,13 @@ function saveRoll(notes) {
   const rollNumber = take.rolls.length + 1;
   const color = rollColors[(rollNumber - 1) % rollColors.length];
   const colorName = rollColorNames[(rollNumber - 1) % rollColorNames.length];
+  const toneHz = 200 + (rollNumber - 1) * 20;
   const startCode = appState.rollStartCode || formatTimecode(Date.now() - take.startedAt);
   take.rolls.push({
     roll: rollNumber,
     color,
     colorName,
+    toneHz,
     startCode,
     notes: notes.trim(),
     createdAt: new Date().toISOString(),
@@ -1430,7 +1432,8 @@ function buildExport() {
     } else {
       take.rolls.forEach((r) => {
         const colorName = r.colorName || r.color || "";
-        lines.push(`  Roll ${r.roll} | Start: ${r.startCode} | Color: ${colorName}`);
+        const tone = r.toneHz ? ` | Tone: ${r.toneHz} Hz` : "";
+        lines.push(`  Roll ${r.roll} | Start: ${r.startCode} | Color: ${colorName}${tone}`);
         lines.push(`    Comments: ${r.notes || "(none)"}`);
       });
     }
