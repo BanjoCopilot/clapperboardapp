@@ -830,14 +830,14 @@ function confirmCut() {
   if (appState.cutState !== "question") return;
   appState.cutState = "confirming";
   setCutText("CUT!");
-  playWhiteNoise(3);
+  playWhiteNoise(3, true);
   setTimeout(() => {
     appState.cutState = "done";
     goToStage("stage5");
   }, 3000);
 }
 
-function playWhiteNoise(seconds) {
+function playWhiteNoise(seconds, strobe = false) {
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     const bufferSize = ctx.sampleRate * seconds;
@@ -852,6 +852,19 @@ function playWhiteNoise(seconds) {
     source.start();
     source.stop(ctx.currentTime + seconds);
     source.onended = () => ctx.close();
+    if (strobe) {
+      const colors = ["#ff0033", "#00e04f", "#0066ff", "#ffdd00", "#b300ff", "#ffffff"];
+      let idx = 0;
+      const target = document.getElementById("stage-container") || document.body;
+      const interval = setInterval(() => {
+        target.style.backgroundColor = colors[idx % colors.length];
+        idx += 1;
+      }, 100);
+      setTimeout(() => {
+        clearInterval(interval);
+        target.style.backgroundColor = "";
+      }, seconds * 1000);
+    }
   } catch (e) {
     console.warn("White noise failed", e);
   }
