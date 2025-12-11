@@ -135,15 +135,14 @@
   </template>
 
   <template id="stage4b-template">
-    <section class="stage stage-silence">
+    <section class="stage stage-cut">
       <div class="panel">
-        <h1>CUT — Silence Please</h1>
-        <p>This marks the start timecode for the roll.</p>
+        <h1 id="cut-text" class="cut-text">CUT?</h1>
+        <p class="hint center">Right: confirm CUT!, Left: return to chroma.</p>
         <div class="timecode">
           <span class="label">Roll start @</span>
           <span id="roll-start-code"></span>
         </div>
-        <button id="to-notes-btn">Proceed to Notes</button>
       </div>
     </section>
   </template>

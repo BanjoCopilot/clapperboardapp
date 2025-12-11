@@ -424,6 +424,26 @@ button.hold {
   background: #181b24;
 }
 
+.stage-cut .panel {
+  background: #0d0f12;
+  border: none;
+  text-align: center;
+  min-height: 60vh;
+  display: grid;
+  place-items: center;
+  gap: 12px;
+}
+
+.cut-text {
+  font-size: clamp(4rem, 14vw, 12rem);
+  margin: 0;
+  letter-spacing: 0.08em;
+}
+
+.hint.center {
+  text-align: center;
+}
+
 .timecode {
   display: flex;
   gap: 8px;

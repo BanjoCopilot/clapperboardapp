@@ -54,6 +54,7 @@ const appState = {
   finishHoldCallback: null,
   countdownTimeouts: [],
   metronomeCtx: null,
+  cutState: "question",
 };
 
 const MAPPER_STORAGE_KEY = "clapperboard-mapper";
@@ -525,6 +526,7 @@ function renderStage4() {
   const btn = document.getElementById("to-silence-btn");
   btn.addEventListener("click", () => {
     appState.rollStartCode = formatTimecode(Date.now() - currentTake().startedAt);
+    appState.cutState = "question";
     goToStage("stage4b");
   });
 }
@@ -532,10 +534,9 @@ function renderStage4() {
 function renderStage4b() {
   const codeEl = document.getElementById("roll-start-code");
   codeEl.textContent = appState.rollStartCode || "00:00.0";
-  const btn = document.getElementById("to-notes-btn");
-  btn.addEventListener("click", () => {
-    goToStage("stage5");
-  });
+  const cutText = document.getElementById("cut-text");
+  setCutText("CUT?");
+  appState.cutState = "question";
 }
 
 function renderStage5() {
@@ -814,6 +815,42 @@ function scheduleClick(ctx, when, strong, isSubdivision = false) {
     osc.stop(when + 0.12);
   } catch (e) {
     console.warn("Metronome click failed", e);
+  }
+}
+
+function setCutText(text) {
+  const el = document.getElementById("cut-text");
+  if (el) el.textContent = text;
+}
+
+function confirmCut() {
+  if (appState.cutState !== "question") return;
+  appState.cutState = "confirming";
+  setCutText("CUT!");
+  playWhiteNoise(3);
+  setTimeout(() => {
+    appState.cutState = "done";
+    goToStage("stage5");
+  }, 3000);
+}
+
+function playWhiteNoise(seconds) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const bufferSize = ctx.sampleRate * seconds;
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    source.start();
+    source.stop(ctx.currentTime + seconds);
+    source.onended = () => ctx.close();
+  } catch (e) {
+    console.warn("White noise failed", e);
   }
 }
 
@@ -1141,7 +1178,9 @@ function handlePresenterNext() {
       break;
     }
     case "stage4b":
-      goToStage("stage5");
+      if (appState.cutState === "question") {
+        confirmCut();
+      }
       break;
     case "stage5": {
       const notesEl = document.getElementById("notes-text");
@@ -1187,7 +1226,9 @@ function handlePresenterBack() {
       goToStage("stage2");
       break;
     case "stage4b":
-      goToStage("stage4");
+      if (appState.cutState === "question") {
+        goToStage("stage4");
+      }
       break;
     case "stage5":
       stopListening();
