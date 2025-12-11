@@ -1053,10 +1053,10 @@ function attachPresenterControls() {
       e.preventDefault(); // stop focus/cursor movement
     }
   if (appState.stage === "stage3") return; // ignore presenter during pre-roll
-  if (appState.stage === "stage6") {
-    const stage6Action = mapped || defaultAction;
-    if (stage6Action !== "next" && stage6Action !== "back") return;
-  }
+    if (appState.stage === "stage6") {
+      const stage6Action = mapped || defaultAction;
+      if (stage6Action !== "next" && stage6Action !== "back" && stage6Action !== "up") return;
+    }
   // Prevent text cursor movement while using presenter keys
   if (defaultAction) e.preventDefault();
   if (isTypingFocus()) return;
