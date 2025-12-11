@@ -997,10 +997,6 @@ function attachPresenterControls() {
   document.addEventListener("keydown", (e) => {
     if (e.repeat) return;
     if (appState.stage === "stageMap") return;
-    if (appState.stage === "stage3") return; // ignore presenter during pre-roll
-    if (appState.stage === "stage6" && !NEXT_KEYS.has(e.code) && actionFromCode(e.code) !== "next") return; // only right on complete
-    if (isTypingFocus()) return;
-    enforceFullscreenLock();
     const mapped = actionFromCode(e.code);
     const defaultAction = NEXT_KEYS.has(e.code)
       ? "next"
@@ -1011,6 +1007,13 @@ function attachPresenterControls() {
       : DOWN_KEYS.has(e.code)
       ? "down"
       : null;
+    if (!isTypingFocus() && defaultAction) {
+      e.preventDefault(); // stop focus/cursor movement
+    }
+    if (appState.stage === "stage3") return; // ignore presenter during pre-roll
+    if (appState.stage === "stage6" && !NEXT_KEYS.has(e.code) && actionFromCode(e.code) !== "next") return; // only right on complete
+    if (isTypingFocus()) return;
+    enforceFullscreenLock();
     // Mapped keys take priority so your controller mapping always drives actions.
     const action = mapped || defaultAction;
 
@@ -1034,6 +1037,9 @@ function attachPresenterControls() {
       ? "back"
       : null;
     const action = mapped || defaultAction;
+    if (!isTypingFocus() && defaultAction) {
+      e.preventDefault();
+    }
     if (appState.stage === "stage5" && action === "back") {
       e.preventDefault();
       stopPushToTalk();
