@@ -523,12 +523,7 @@ function renderStage3() {
 }
 
 function renderStage4() {
-  const btn = document.getElementById("to-silence-btn");
-  btn.addEventListener("click", () => {
-    appState.rollStartCode = formatTimecode(Date.now() - currentTake().startedAt);
-    appState.cutState = "question";
-    goToStage("stage4b");
-  });
+  appState.cutState = "question";
 }
 
 function renderStage4b() {
