@@ -75,6 +75,7 @@ function createTake(name) {
     name,
     startedAt: null,
     rolls: [],
+    status: null, // "good" | "bad" | null
   };
 }
 
@@ -107,6 +108,7 @@ function createTakeFromRow(row, takeNumber) {
       refDuration: (row[12] || "").toLowerCase(),
       bpm: parseInt(row[13], 10) || null,
     },
+    status: null,
   };
 }
 
@@ -354,6 +356,8 @@ function renderStage1() {
   appState.takes.forEach((take, idx) => {
     const card = document.createElement("div");
     card.className = "take-card";
+    if (take.status === "good") card.classList.add("status-good");
+    if (take.status === "bad") card.classList.add("status-bad");
     if (idx === appState.selectedTakeIndex) {
       card.classList.add("selected");
     }
@@ -582,6 +586,17 @@ function renderStage6() {
   finishBtn.addEventListener("pointerleave", () => {
     stopFinishHold();
   });
+}
+
+function finishTake(status) {
+  const take = currentTake();
+  if (take) {
+    take.status = status;
+    persist();
+  }
+  appState.currentTakeId = null;
+  stopTakeTimer();
+  goToStage("stage1");
 }
 
 function renderStageMap() {
@@ -1229,11 +1244,7 @@ function handlePresenterNext() {
       break;
     }
     case "stage6":
-      startFinishHold(() => {
-        appState.currentTakeId = null;
-        stopTakeTimer();
-        goToStage("stage1");
-      });
+      startFinishHold(() => finishTake("good"));
       break;
     default:
       break;
@@ -1244,6 +1255,8 @@ function handlePresenterUp() {
   if (appState.stage === "stage1") {
     const nextIndex = Math.max(0, appState.selectedTakeIndex - 1);
     selectTake(nextIndex);
+  } else if (appState.stage === "stage6") {
+    startFinishHold(() => finishTake("bad"));
   }
 }
 
@@ -1273,7 +1286,7 @@ function handlePresenterBack() {
       goToStage("stage4b");
       break;
     case "stage6":
-      goToStage("stage2");
+      startFinishHold(() => finishTake("good"));
       break;
     default:
       break;
@@ -1338,6 +1351,7 @@ function updateHoldProgress() {
 function startFinishHold(callback) {
   appState.finishHoldCallback = callback;
   appState.finishHoldActive = true;
+  appState.finishHoldProgress = 0;
   const bar = document.getElementById("finish-hold-bar-fill");
   if (bar) bar.style.width = "0%";
   if (!appState.finishHoldTimer) {
