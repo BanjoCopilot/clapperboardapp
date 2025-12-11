@@ -9,6 +9,11 @@ body {
   font-family: "Helvetica Neue", Arial, sans-serif;
   background: #0d0f12;
   color: #f4f6fb;
+  user-select: none;
+}
+
+* {
+  caret-color: transparent;
 }
 
 #app {
@@ -157,6 +162,7 @@ textarea {
   color: #f4f6fb;
   border-radius: 10px;
   padding: 10px 12px;
+  user-select: text;
 }
 
 textarea {
