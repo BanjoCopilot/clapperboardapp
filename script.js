@@ -1286,7 +1286,7 @@ function handlePresenterBack() {
       goToStage("stage4b");
       break;
     case "stage6":
-      startFinishHold(() => finishTake("good"));
+      goToStage("stage2");
       break;
     default:
       break;
