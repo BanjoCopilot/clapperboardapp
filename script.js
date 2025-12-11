@@ -254,6 +254,11 @@ function goToStage(stage) {
   appState.stage = stage;
   statusStage.textContent = stageLabel(stage);
   renderStage(stage);
+  if (stage === "stage4") {
+    document.body.classList.add("hide-chrome");
+  } else {
+    document.body.classList.remove("hide-chrome");
+  }
 }
 
 function stageLabel(stage) {

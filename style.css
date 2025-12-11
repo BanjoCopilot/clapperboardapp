@@ -56,6 +56,11 @@ body {
   gap: 8px;
 }
 
+.hide-chrome .top-bar,
+.hide-chrome .bottom-bar {
+  display: none !important;
+}
+
 main#stage-container {
   flex: 1;
   display: flex;
