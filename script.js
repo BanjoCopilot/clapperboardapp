@@ -55,6 +55,7 @@ const appState = {
   countdownTimeouts: [],
   metronomeCtx: null,
   cutState: "question",
+  currentRollColor: null,
 };
 
 const MAPPER_STORAGE_KEY = "clapperboard-mapper";
@@ -474,6 +475,7 @@ function renderStage2() {
   const rollNumber = take.rolls.length + 1;
   const color = rollColors[(rollNumber - 1) % rollColors.length];
   document.documentElement.style.setProperty("--roll-color", color);
+  appState.currentRollColor = color;
   stopHoldProgress(true);
 
   document.getElementById("take-title").textContent = take.name;
@@ -790,6 +792,7 @@ function startMetronome(cfg) {
     }
     const flashTimeout = setTimeout(() => {
       blinkPulse();
+      flashCountdown();
       appState.countdownBeatsRemaining -= 1;
       updateCountdownUI(appState.countdownBeatsRemaining);
     }, silenceMs + i * cfg.beatMs);
@@ -852,6 +855,15 @@ function playWhiteNoise(seconds) {
   } catch (e) {
     console.warn("White noise failed", e);
   }
+}
+
+function flashCountdown() {
+  const color = appState.currentRollColor || "#ff0033";
+  const target = document.getElementById("stage-container") || document.body;
+  target.style.backgroundColor = color;
+  setTimeout(() => {
+    target.style.backgroundColor = "";
+  }, 120);
 }
 
 function currentTake() {
