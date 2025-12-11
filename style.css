@@ -453,6 +453,7 @@ button.hold {
 
 .stage-chroma {
   padding: 0;
+  margin: 0;
 }
 
 .chroma-fill {
@@ -460,7 +461,7 @@ button.hold {
   width: 100%;
   height: 100%;
   background: #000;
-  background-image: url("chroma.png");
+  background-image: url("ChatGPT Image 10 de dez. de 2025, 21_20_58.png");
   background-size: cover;
   background-position: center center;
   background-repeat: no-repeat;
