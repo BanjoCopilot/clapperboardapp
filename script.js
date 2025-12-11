@@ -1241,7 +1241,7 @@ function handlePresenterBack() {
       goToStage("stage4b");
       break;
     case "stage6":
-      // ignore back on complete stage
+      goToStage("stage2");
       break;
     default:
       break;
