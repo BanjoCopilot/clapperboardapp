@@ -7,6 +7,7 @@ const exportBtn = document.getElementById("export-btn");
 
 const templates = {
   stage1: document.getElementById("stage1-template"),
+  stageCam: document.getElementById("stageCam-template"),
   stage2: document.getElementById("stage2-template"),
   stage3: document.getElementById("stage3-template"),
   stage4: document.getElementById("stage4-template"),
@@ -24,10 +25,40 @@ const rollColors = [
 ];
 const rollColorNames = ["Red", "Blue", "Green", "Purple"];
 
+const CAMERAS = [
+  { id: "gopro3", name: "GoPro Hero3" },
+  { id: "gopro4", name: "GoPro Hero4" },
+  { id: "blackmagic", name: "Blackmagic" },
+  { id: "iphone", name: "iPhone" },
+  { id: "android", name: "Android" },
+];
+
+function getCameraItems() {
+  return [
+    ...CAMERAS,
+    { id: "continue", name: "Proceed to Take Info" },
+  ];
+}
+
+function stageCameraItems() {
+  const base = getCameraItems();
+  if (appState.simpleCameraMode) {
+    return [
+      { id: "stop-all", name: "Stop all camera timers" },
+      ...CAMERAS.map((c) => ({ ...c, simple: true })),
+      { id: "open-full", name: "Open full camera menu" },
+      { id: "continue", name: "Proceed to Take Info" },
+    ];
+  }
+  return base;
+}
+
 const appState = {
   takes: [],
   currentTakeId: null,
   stage: "stage1",
+  simpleCameraMode: false,
+  cameraOptionMode: false,
   takeTimerInterval: null,
   countdownInterval: null,
   countdownBeatsRemaining: 0,
@@ -56,6 +87,8 @@ const appState = {
   metronomeCtx: null,
   cutState: "question",
   currentRollColor: null,
+  metronomeEditing: false,
+  cameraSelectionIndex: 0,
 };
 
 const MAPPER_STORAGE_KEY = "clapperboard-mapper";
@@ -75,6 +108,7 @@ function createTake(name) {
     name,
     startedAt: null,
     rolls: [],
+    cameras: buildCameraState(),
     status: null, // "good" | "bad" | null
   };
 }
@@ -86,6 +120,7 @@ function createTakeFromRow(row, takeNumber) {
     takeNumber,
     startedAt: null,
     rolls: [],
+    cameras: buildCameraState(),
     music: {
       hack: row[0] || "",
       rm: row[1] || "",
@@ -112,38 +147,157 @@ function createTakeFromRow(row, takeNumber) {
   };
 }
 
+function buildCameraState() {
+  const state = {};
+  CAMERAS.forEach((cam) => {
+    state[cam.id] = buildSingleCameraState(cam.id);
+  });
+  return state;
+}
+
+function buildSingleCameraState(camId) {
+  const base = { startedAt: null };
+  if (camId.startsWith("gopro")) {
+    base.gopro = {
+      heatMinutes: 25,
+      resolution: "1080",
+      memoryGb: 32,
+      heatRemainingMs: 25 * 60 * 1000,
+      memRemainingGb: 32,
+      recording: false,
+      intervalId: null,
+      cooldownRemainingMs: 0,
+      cooldownIntervalId: null,
+    };
+  }
+  if (camId === "android") {
+    base.android = {
+      batteryPercent: 100,
+      powerbank: false,
+      resolution: "1080",
+      memRemainingGb: 20,
+      memRemainingMs: 20 * 60 * 1000,
+      recording: false,
+      intervalId: null,
+      idleIntervalId: null,
+    };
+  }
+  if (camId === "iphone") {
+    base.iphone = {
+      batteryPercent: 100,
+      powerbank: false,
+      resolution: "1080",
+      memRemainingGb: 90,
+      memRemainingMs: 90 * 60 * 1000,
+      recording: false,
+      intervalId: null,
+      idleIntervalId: null,
+    };
+  }
+  if (camId === "blackmagic") {
+    base.blackmagic = {
+      plugged: false,
+      batteryRemainingMs: 40 * 60 * 1000,
+      memRemainingGb: 90,
+      mode: "BRAW 3:1",
+      recording: false,
+      intervalId: null,
+    };
+  }
+  return base;
+}
+
+function mergeCameraState(saved) {
+  const base = buildCameraState();
+  if (!saved) return base;
+  CAMERAS.forEach((cam) => {
+    if (saved[cam.id] && saved[cam.id].startedAt) {
+      base[cam.id].startedAt = saved[cam.id].startedAt;
+    }
+  });
+  return base;
+}
+
+// Simple safety no-ops; we only need base timers and can extend later.
+function ensureAndroidTicker() {}
+function ensureIphoneTicker() {}
+
+function ensureCameraDefaults(take) {
+  if (!take.cameras) {
+    take.cameras = buildCameraState();
+  }
+  CAMERAS.forEach((cam) => {
+    if (!take.cameras[cam.id]) {
+      take.cameras[cam.id] = buildSingleCameraState(cam.id);
+    }
+    if (cam.id.startsWith("gopro")) {
+      const gopro = take.cameras[cam.id].gopro || {};
+      take.cameras[cam.id].gopro = {
+        heatMinutes: gopro.heatMinutes || 25,
+        resolution: gopro.resolution || "1080",
+        memoryGb: gopro.memoryGb || 32,
+        heatRemainingMs: Number.isFinite(gopro.heatRemainingMs) ? gopro.heatRemainingMs : (gopro.heatMinutes || 25) * 60 * 1000,
+        memRemainingGb: Number.isFinite(gopro.memRemainingGb) ? gopro.memRemainingGb : gopro.memoryGb || 32,
+        recording: !!gopro.recording,
+        intervalId: gopro.intervalId || null,
+        cooldownRemainingMs: Number.isFinite(gopro.cooldownRemainingMs) ? gopro.cooldownRemainingMs : 0,
+        cooldownIntervalId: gopro.cooldownIntervalId || null,
+      };
+    }
+    if (cam.id === "android") {
+      const andr = take.cameras[cam.id].android || {};
+      take.cameras[cam.id].android = {
+        batteryPercent: Number.isFinite(andr.batteryPercent) ? andr.batteryPercent : 100,
+        powerbank: !!andr.powerbank,
+        resolution: andr.resolution || "1080",
+        memRemainingGb: Number.isFinite(andr.memRemainingGb) ? andr.memRemainingGb : 20,
+        memRemainingMs: Number.isFinite(andr.memRemainingMs) ? andr.memRemainingMs : 20 * 60 * 1000,
+        recording: !!andr.recording,
+        intervalId: andr.intervalId || null,
+        idleIntervalId: andr.idleIntervalId || null,
+      };
+    }
+    if (cam.id === "iphone") {
+      const iph = take.cameras[cam.id].iphone || {};
+      take.cameras[cam.id].iphone = {
+        batteryPercent: Number.isFinite(iph.batteryPercent) ? iph.batteryPercent : 100,
+        powerbank: !!iph.powerbank,
+        resolution: iph.resolution || "1080",
+        memRemainingGb: Number.isFinite(iph.memRemainingGb) ? iph.memRemainingGb : 90,
+        memRemainingMs: Number.isFinite(iph.memRemainingMs) ? iph.memRemainingMs : 90 * 60 * 1000,
+        recording: !!iph.recording,
+        intervalId: iph.intervalId || null,
+        idleIntervalId: iph.idleIntervalId || null,
+      };
+    }
+    if (cam.id === "blackmagic") {
+      const bm = take.cameras[cam.id].blackmagic || {};
+      take.cameras[cam.id].blackmagic = {
+        plugged: !!bm.plugged,
+        batteryRemainingMs: Number.isFinite(bm.batteryRemainingMs) ? bm.batteryRemainingMs : 40 * 60 * 1000,
+        memRemainingGb: Number.isFinite(bm.memRemainingGb) ? bm.memRemainingGb : 90,
+        mode: bm.mode || "BRAW 3:1",
+        recording: !!bm.recording,
+        intervalId: bm.intervalId || null,
+      };
+    }
+  });
+}
+
 function persist() {
   localStorage.setItem("clapperboard-takes", JSON.stringify(appState.takes));
 }
 
+const CSV_CACHE_KEY = "clapperboard-csv-cache";
+
 async function loadTakesFromCsv() {
   try {
-    const csvUrl = new URL("APP - APP.csv", window.location.href);
-    const res = await fetch(csvUrl);
-    const text = await res.text();
-    let rows = parseCsv(text, ";");
-    // Fallback to comma if semicolon produced too few columns
-    if ((rows[1]?.length || 0) < 5) {
-      rows = parseCsv(text, ",");
-    }
-    // Skip top two rows (section labels + column labels)
-    const dataRows = rows.slice(2).filter((r) => r.some((cell) => cell && cell.trim()));
-    const takeMap = new Map();
-    dataRows.forEach((row) => {
-      const takeLabel = (row[4] || "").trim();
-      const match = takeLabel.match(/take\s*(\d+)/i);
-      const num = match ? parseInt(match[1], 10) : null;
-      if (Number.isFinite(num) && num >= 1 && num <= 64 && !takeMap.has(num)) {
-        takeMap.set(num, createTakeFromRow(row, num));
-      }
-    });
-    const ordered = Array.from(takeMap.keys()).sort((a, b) => a - b);
-    appState.takes = ordered.map((n) => takeMap.get(n)).slice(0, 64);
+    const text = await getCsvText();
+    const parsed = parseCsvRows(text);
+    appState.takes = parsed.length ? parsed : [createTake("Take 1")];
     appState.selectedTakeIndex = 0;
     mergeSavedRolls();
-    if (appState.takes.length === 0) {
-      appState.takes = [createTake("Take 1")];
-    }
+    appState.takes.forEach((t) => ensureCameraDefaults(t));
     persist();
   } catch (e) {
     console.error("Failed to load CSV, falling back to stored/local takes.", e);
@@ -151,13 +305,74 @@ async function loadTakesFromCsv() {
     if (stored) {
       try {
         appState.takes = JSON.parse(stored);
+        appState.takes.forEach((t) => ensureCameraDefaults(t));
+        return;
       } catch {
-        appState.takes = [createTake("Take 1")];
+        // ignore and continue
       }
-    } else {
-      appState.takes = [createTake("Take 1")];
+    }
+    const cachedCsv = localStorage.getItem(CSV_CACHE_KEY);
+    if (cachedCsv) {
+      try {
+        appState.takes = parseCsvRows(cachedCsv);
+        appState.takes.forEach((t) => ensureCameraDefaults(t));
+        persist();
+        return;
+      } catch {
+        // ignore and continue
+      }
+    }
+    appState.takes = [createTake("Take 1")];
+  }
+}
+
+async function getCsvText() {
+  try {
+    const text = await fetchCsvWithFallback(["APP - APP.csv", "APP - APP.copy.csv"]);
+    localStorage.setItem(CSV_CACHE_KEY, text);
+    return text;
+  } catch (err) {
+    const cached = localStorage.getItem(CSV_CACHE_KEY);
+    if (cached) {
+      console.warn("Using cached CSV due to fetch error.", err);
+      return cached;
+    }
+    throw err;
+  }
+}
+
+async function fetchCsvWithFallback(files) {
+  let lastErr;
+  for (const name of files) {
+    try {
+      const csvUrl = new URL(name, window.location.href);
+      const res = await fetch(csvUrl);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.text();
+    } catch (err) {
+      lastErr = err;
     }
   }
+  throw lastErr || new Error("CSV fetch failed");
+}
+
+function parseCsvRows(text) {
+  let rows = parseCsv(text, ";");
+  if ((rows[1]?.length || 0) < 5) {
+    rows = parseCsv(text, ",");
+  }
+  const dataRows = rows.slice(2).filter((r) => r.some((cell) => cell && cell.trim()));
+  const takeMap = new Map();
+  dataRows.forEach((row) => {
+    const takeLabel = (row[4] || "").trim();
+    const match = takeLabel.match(/take\s*(\d+)/i);
+    const num = match ? parseInt(match[1], 10) : null;
+    if (Number.isFinite(num) && num >= 1 && num <= 64 && !takeMap.has(num)) {
+      takeMap.set(num, createTakeFromRow(row, num));
+    }
+  });
+  const ordered = Array.from(takeMap.keys()).sort((a, b) => a - b);
+  return ordered.map((n) => takeMap.get(n)).slice(0, 64);
 }
 
 function mergeSavedRolls() {
@@ -170,7 +385,11 @@ function mergeSavedRolls() {
       if (match) {
         t.rolls = match.rolls || [];
         t.startedAt = match.startedAt || null;
+        t.cameras = mergeCameraState(match.cameras);
+      } else {
+        t.cameras = t.cameras || buildCameraState();
       }
+      ensureCameraDefaults(t);
     });
   } catch (e) {
     console.warn("Could not merge saved rolls", e);
@@ -255,6 +474,9 @@ function parseCsv(text, delimiter = ",") {
 function goToStage(stage) {
   cleanupStage();
   appState.stage = stage;
+  if (stage === "stageCam") {
+    appState.cameraSelectionIndex = 0;
+  }
   statusStage.textContent = stageLabel(stage);
   renderStage(stage);
   if (stage === "stage4") {
@@ -280,6 +502,8 @@ function stageLabel(stage) {
       return "Voice Notes";
     case "stage6":
       return "Complete";
+    case "stageCam":
+      return "Cameras";
     case "stageMap":
       return "Mapper";
     default:
@@ -322,6 +546,9 @@ function renderStage(stage) {
   switch (stage) {
     case "stage1":
       renderStage1();
+      break;
+    case "stageCam":
+      renderStageCam();
       break;
     case "stage2":
       renderStage2();
@@ -370,7 +597,7 @@ function renderStage1() {
       selectTake(idx);
       appState.currentTakeId = take.id;
       ensureTakeStart();
-      goToStage("stage2");
+      goToStage("stageCam");
     });
     card.dataset.index = idx;
     listEl.appendChild(card);
@@ -404,6 +631,1282 @@ function renderStage1() {
   });
 }
 
+function renderStageCam() {
+  const take = currentTake();
+  if (!take) return;
+  ensureTakeStart();
+  ensureCameraDefaults(take);
+  if (!appState.cameraOptionMode) {
+    appState.cameraOptionIndex = 0;
+    appState.activeCameraOptions = null;
+  }
+  const title = document.getElementById("camera-stage-title");
+  if (title) title.textContent = take.name;
+  const list = document.getElementById("camera-list");
+  if (!list) return;
+  const cameraItems = stageCameraItems();
+  if (appState.simpleCameraMode) {
+    appState.cameraSelectionIndex = 0; // start on stop-all to let you turn off timers first
+  }
+  if (appState.cameraSelectionIndex >= cameraItems.length) {
+    appState.cameraSelectionIndex = 0;
+  }
+  list.innerHTML = "";
+  cameraItems.forEach((cam, idx) => {
+    const camState = take.cameras?.[cam.id] || { startedAt: null };
+    const elapsed = camState.startedAt ? formatTimecode(Date.now() - camState.startedAt) : "Not started";
+    const card = document.createElement("div");
+    card.className = "camera-card";
+    card.dataset.cam = cam.id;
+    if (cam.id === "continue") {
+      card.classList.add("continue-card");
+    }
+    if (idx === appState.cameraSelectionIndex) {
+      card.classList.add("selected");
+    }
+    card.dataset.index = idx;
+    if (cam.id === "continue") {
+      const statusText = appState.simpleCameraMode ? "Press NEXT to start next roll" : "Hold RIGHT to continue";
+      card.innerHTML = `
+        <div class="cam-card-header">
+          <div>
+            <div class="cam-name">${cam.name}</div>
+            <div class="cam-status">${statusText}</div>
+          </div>
+        </div>
+      `;
+    } else if (cam.id === "stop-all") {
+      card.classList.add("stop-all-card");
+      card.innerHTML = `
+        <div class="cam-card-header">
+          <div>
+            <div class="cam-name">${cam.name}</div>
+            <div class="cam-status">Stops every camera timer from the last roll</div>
+          </div>
+        </div>
+      `;
+    } else if (cam.id === "open-full") {
+      card.classList.add("stop-all-card");
+      card.innerHTML = `
+        <div class="cam-card-header">
+          <div>
+            <div class="cam-name">${cam.name}</div>
+            <div class="cam-status">Return to full camera controls</div>
+          </div>
+        </div>
+      `;
+    } else {
+      const actionText = camState.startedAt ? "Mark Again" : "Mark Recording Start";
+      card.innerHTML = `
+        <div class="cam-card-header">
+          <div>
+            <div class="cam-name">${cam.name}</div>
+            <div class="cam-status" id="cam-status-${cam.id}">${camState.startedAt ? "Recording" : "Waiting"}</div>
+          </div>
+          <div class="cam-timer" id="cam-timer-${cam.id}">${elapsed}</div>
+        </div>
+        <div class="cam-actions">
+          <button class="start-cam-btn" data-cam="${cam.id}">${appState.simpleCameraMode ? "Mark Start" : actionText}</button>
+          ${appState.simpleCameraMode ? '<button class="stop-cam-btn" data-cam="' + cam.id + '">Stop</button>' : ""}
+        </div>
+        ${cam.id.startsWith("gopro") && !appState.simpleCameraMode ? renderGoproOptions(cam.id, camState) : ""}
+        ${cam.id === "android" && !appState.simpleCameraMode ? renderAndroidOptions(cam.id, camState) : ""}
+        ${cam.id === "iphone" && !appState.simpleCameraMode ? renderIphoneOptions(cam.id, camState) : ""}
+        ${cam.id === "blackmagic" && !appState.simpleCameraMode ? renderBlackmagicOptions(cam.id, camState) : ""}
+      `;
+    }
+    card.addEventListener("click", () => selectCameraCard(idx));
+    if (cam.id === "continue") {
+      card.addEventListener("click", () => handleCameraActivation(cam.id));
+    } else if (cam.id === "stop-all") {
+      card.addEventListener("click", () => handleCameraActivation(cam.id));
+    } else if (cam.id === "open-full") {
+      card.addEventListener("click", () => handleCameraActivation(cam.id));
+    } else {
+      const startBtn = card.querySelector(".start-cam-btn");
+      if (startBtn) {
+        startBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (cam.id.startsWith("gopro") && !appState.simpleCameraMode) {
+            startGoproRecording(cam.id);
+          } else if (cam.id === "android" && !appState.simpleCameraMode) {
+            startAndroidRecording(cam.id);
+          } else if (cam.id === "iphone" && !appState.simpleCameraMode) {
+            startIphoneRecording(cam.id);
+          } else if (cam.id === "blackmagic" && !appState.simpleCameraMode) {
+            startBlackmagicRecording(cam.id);
+          } else {
+            handleCameraActivation(cam.id);
+          }
+        });
+      }
+      const stopBtn = card.querySelector(".stop-cam-btn");
+      if (stopBtn) {
+        stopBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          stopCameraRecording(cam.id);
+        });
+      }
+      if (cam.id.startsWith("gopro") && !appState.simpleCameraMode) {
+        wireGoproOptions(card, cam.id);
+      }
+      if (cam.id === "android" && !appState.simpleCameraMode) {
+        wireAndroidOptions(card, cam.id);
+      }
+      if (cam.id === "iphone" && !appState.simpleCameraMode) {
+        wireIphoneOptions(card, cam.id);
+      }
+      if (cam.id === "blackmagic" && !appState.simpleCameraMode) {
+        wireBlackmagicOptions(card, cam.id);
+      }
+    }
+    list.appendChild(card);
+  });
+  if (appState.cameraOptionMode) {
+    const cam = stageCameraItems()[appState.cameraSelectionIndex];
+    if (cam) {
+      if (cam.id.startsWith("gopro")) highlightGoproOption(cam.id);
+      if (cam.id === "android") highlightAndroidOption(cam.id);
+      if (cam.id === "iphone") highlightIphoneOption(cam.id);
+      if (cam.id === "blackmagic") highlightBlackmagicOption(cam.id);
+    }
+  }
+}
+
+function enterCameraOptionMode(cam) {
+  if (appState.simpleCameraMode) return handleCameraActivation(cam.id);
+  if (cam.id.startsWith("gopro")) {
+    appState.cameraOptionMode = true;
+    appState.activeCameraOptions = buildGoproOptionList(cam.id);
+    appState.cameraOptionIndex = 0;
+    highlightGoproOption(cam.id);
+  } else if (cam.id === "android") {
+    appState.cameraOptionMode = true;
+    appState.activeCameraOptions = buildAndroidOptionList(cam.id);
+    appState.cameraOptionIndex = 0;
+    highlightAndroidOption(cam.id);
+  } else if (cam.id === "iphone") {
+    appState.cameraOptionMode = true;
+    appState.activeCameraOptions = buildIphoneOptionList(cam.id);
+    appState.cameraOptionIndex = 0;
+    highlightIphoneOption(cam.id);
+  } else if (cam.id === "blackmagic") {
+    appState.cameraOptionMode = true;
+    appState.activeCameraOptions = buildBlackmagicOptionList(cam.id);
+    appState.cameraOptionIndex = 0;
+    highlightBlackmagicOption(cam.id);
+  } else {
+    handleCameraActivation(cam.id);
+  }
+}
+
+function exitCameraOptionMode() {
+  appState.cameraOptionMode = false;
+  appState.activeCameraOptions = null;
+  appState.cameraOptionIndex = 0;
+  const cards = document.querySelectorAll(".camera-card");
+  cards.forEach((c) => c.classList.remove("option-focus"));
+}
+
+function buildGoproOptionList(camId) {
+  return [
+    { type: "heat", values: [25, 35] },
+    { type: "resolution", values: ["1080", "2.7K"] },
+    { type: "memory", values: [32, 64] },
+    { type: "record", values: ["record"] },
+  ];
+}
+
+function highlightGoproOption(camId) {
+  const card = document.querySelector(`.camera-card[data-cam="${camId}"]`);
+  if (!card) return;
+  const opts = card.querySelectorAll(".gopro-row");
+  opts.forEach((row, idx) => {
+    row.classList.toggle("option-focus", idx === appState.cameraOptionIndex);
+  });
+}
+
+function buildAndroidOptionList() {
+  return [
+    { type: "battery" },
+    { type: "powerbank" },
+    { type: "resolution" },
+    { type: "record" },
+  ];
+}
+
+function highlightAndroidOption(camId) {
+  const card = document.querySelector(`.camera-card[data-cam="${camId}"]`);
+  if (!card) return;
+  const opts = card.querySelectorAll(".android-row");
+  opts.forEach((row, idx) => {
+    row.classList.toggle("option-focus", idx === appState.cameraOptionIndex);
+  });
+}
+
+function buildIphoneOptionList() {
+  return [
+    { type: "battery" },
+    { type: "powerbank" },
+    { type: "resolution" },
+    { type: "record" },
+  ];
+}
+
+function highlightIphoneOption(camId) {
+  const card = document.querySelector(`.camera-card[data-cam="${camId}"]`);
+  if (!card) return;
+  const opts = card.querySelectorAll(".iphone-row");
+  opts.forEach((row, idx) => {
+    row.classList.toggle("option-focus", idx === appState.cameraOptionIndex);
+  });
+}
+
+function buildBlackmagicOptionList() {
+  return [
+    { type: "power" },
+    { type: "mode" },
+    { type: "record" },
+  ];
+}
+
+function highlightBlackmagicOption(camId) {
+  const card = document.querySelector(`.camera-card[data-cam="${camId}"]`);
+  if (!card) return;
+  const opts = card.querySelectorAll(".blackmagic-row");
+  opts.forEach((row, idx) => {
+    row.classList.toggle("option-focus", idx === appState.cameraOptionIndex);
+  });
+}
+
+function moveCameraOptionFocus(delta) {
+  const cam = stageCameraItems()[appState.cameraSelectionIndex];
+  if (!cam || (!cam.id.startsWith("gopro") && cam.id !== "android" && cam.id !== "iphone" && cam.id !== "blackmagic")) return;
+  const opts =
+    appState.activeCameraOptions ||
+    (cam.id.startsWith("gopro")
+      ? buildGoproOptionList(cam.id)
+      : cam.id === "android"
+      ? buildAndroidOptionList(cam.id)
+      : cam.id === "iphone"
+      ? buildIphoneOptionList(cam.id)
+      : buildBlackmagicOptionList(cam.id));
+  appState.activeCameraOptions = opts;
+  appState.cameraOptionIndex = clamp(appState.cameraOptionIndex + delta, 0, opts.length - 1);
+  if (cam.id.startsWith("gopro")) {
+    highlightGoproOption(cam.id);
+  } else if (cam.id === "android") {
+    highlightAndroidOption(cam.id);
+  } else if (cam.id === "iphone") {
+    highlightIphoneOption(cam.id);
+  } else if (cam.id === "blackmagic") {
+    highlightBlackmagicOption(cam.id);
+  }
+}
+
+function changeCurrentCameraOption(delta) {
+  const cam = stageCameraItems()[appState.cameraSelectionIndex];
+  if (!cam || (!cam.id.startsWith("gopro") && cam.id !== "android" && cam.id !== "iphone" && cam.id !== "blackmagic")) return;
+  const opts =
+    appState.activeCameraOptions ||
+    (cam.id.startsWith("gopro")
+      ? buildGoproOptionList(cam.id)
+      : cam.id === "android"
+      ? buildAndroidOptionList(cam.id)
+      : cam.id === "iphone"
+      ? buildIphoneOptionList(cam.id)
+      : buildBlackmagicOptionList(cam.id));
+  appState.activeCameraOptions = opts;
+  const current = opts[appState.cameraOptionIndex] || opts[0];
+  if (!current) return;
+  if (cam.id.startsWith("gopro")) {
+    if (current.type === "record") {
+      startGoproRecording(cam.id);
+    } else {
+      cycleGoproValue(cam.id, current.type, delta);
+    }
+  } else if (cam.id === "android") {
+    if (current.type === "record") {
+      startAndroidRecording(cam.id);
+    } else {
+      cycleAndroidValue(cam.id, current.type, delta);
+    }
+  } else if (cam.id === "iphone") {
+    if (current.type === "record") {
+      startIphoneRecording(cam.id);
+    } else {
+      cycleIphoneValue(cam.id, current.type, delta);
+    }
+  } else if (cam.id === "blackmagic") {
+    if (current.type === "record") {
+      startBlackmagicRecording(cam.id);
+    } else {
+      cycleBlackmagicValue(cam.id, current.type, delta);
+    }
+  }
+}
+
+function cycleGoproValue(camId, type, delta) {
+  const take = currentTake();
+  if (!take) return;
+  ensureCameraDefaults(take);
+  const cam = take.cameras[camId];
+  if (!cam || !cam.gopro) return;
+  const g = cam.gopro;
+  const wrap = (arr, cur, delta) => {
+    const idx = arr.findIndex((v) => String(v) === String(cur));
+    const next = (idx + delta + arr.length) % arr.length;
+    return arr[next];
+  };
+  switch (type) {
+    case "heat": {
+      const options = [25, 35];
+      g.heatMinutes = wrap(options, g.heatMinutes, delta);
+      g.heatRemainingMs = g.heatMinutes * 60 * 1000;
+      break;
+    }
+    case "resolution": {
+      const options = ["1080", "2.7K"];
+      g.resolution = wrap(options, g.resolution, delta);
+      break;
+    }
+    case "memory": {
+      const options = [32, 64];
+      g.memoryGb = wrap(options, g.memoryGb, delta);
+      g.memRemainingGb = g.memoryGb;
+      break;
+    }
+    default:
+      break;
+  }
+  persist();
+  renderStageCam();
+}
+
+function cycleAndroidValue(camId, type, delta) {
+  const take = currentTake();
+  if (!take) return;
+  ensureCameraDefaults(take);
+  const cam = take.cameras[camId];
+  if (!cam || !cam.android) return;
+  const a = cam.android;
+  const wrap = (arr, cur, delta) => {
+    const idx = arr.findIndex((v) => String(v) === String(cur));
+    const next = (idx + delta + arr.length) % arr.length;
+    return arr[next];
+  };
+  switch (type) {
+    case "battery": {
+      const val = wrap([25, 50, 75, 100], Math.round(a.batteryPercent / 25) * 25, delta);
+      a.batteryPercent = val;
+      break;
+    }
+    case "powerbank": {
+      a.powerbank = !a.powerbank;
+      break;
+    }
+    case "resolution": {
+      a.resolution = wrap(["1080", "4K"], a.resolution, delta);
+      a.memRemainingGb = 20;
+      a.memRemainingMs = a.resolution === "4K" ? 8 * 60 * 1000 : 20 * 60 * 1000;
+      break;
+    }
+    default:
+      break;
+  }
+  persist();
+  renderStageCam();
+}
+
+function cycleIphoneValue(camId, type, delta) {
+  const take = currentTake();
+  if (!take) return;
+  ensureCameraDefaults(take);
+  const cam = take.cameras[camId];
+  if (!cam || !cam.iphone) return;
+  const a = cam.iphone;
+  const wrap = (arr, cur, delta) => {
+    const idx = arr.findIndex((v) => String(v) === String(cur));
+    const next = (idx + delta + arr.length) % arr.length;
+    return arr[next];
+  };
+  switch (type) {
+    case "battery": {
+      const val = wrap([25, 50, 75, 100], Math.round(a.batteryPercent / 25) * 25, delta);
+      a.batteryPercent = val;
+      break;
+    }
+    case "powerbank": {
+      a.powerbank = !a.powerbank;
+      break;
+    }
+    case "resolution": {
+      a.resolution = wrap(["1080", "4K"], a.resolution, delta);
+      a.memRemainingGb = 90;
+      a.memRemainingMs = a.resolution === "4K" ? 40 * 60 * 1000 : 90 * 60 * 1000;
+      break;
+    }
+    default:
+      break;
+  }
+  persist();
+  renderStageCam();
+}
+
+function cycleBlackmagicValue(camId, type, delta) {
+  const take = currentTake();
+  if (!take) return;
+  ensureCameraDefaults(take);
+  const cam = take.cameras[camId];
+  if (!cam || !cam.blackmagic) return;
+  const b = cam.blackmagic;
+  const wrap = (arr, cur, delta) => {
+    const idx = arr.findIndex((v) => String(v) === String(cur));
+    const next = (idx + delta + arr.length) % arr.length;
+    return arr[next];
+  };
+  switch (type) {
+    case "power":
+      b.plugged = !b.plugged;
+      break;
+    case "mode": {
+      const modes = [
+        "BRAW 3:1",
+        "BRAW 5:1",
+        "BRAW 8:1",
+        "BRAW 12:1",
+        "BRAW Q0 (low)",
+        "BRAW Q0 (high)",
+        "BRAW Q1 (low)",
+        "BRAW Q1 (high)",
+      ];
+      b.mode = wrap(modes, b.mode, delta);
+      b.memRemainingGb = b.memRemainingGb || 90;
+      break;
+    }
+    default:
+      break;
+  }
+  persist();
+  renderStageCam();
+}
+
+function renderIphoneOptions(camId, camState) {
+  const a = camState.iphone || {};
+  const resOptions = ["1080", "4K"];
+  const resButtons = resOptions
+    .map(
+      (r) =>
+        `<button class="iphone-opt ${a.resolution === r ? "active" : ""}" data-type="resolution" data-value="${r}">${r}</button>`
+    )
+    .join("");
+  const pbankButtons = `
+    <button class="iphone-opt ${a.powerbank ? "active" : ""}" data-type="powerbank" data-value="on">On</button>
+    <button class="iphone-opt ${!a.powerbank ? "active" : ""}" data-type="powerbank" data-value="off">Off</button>
+  `;
+  return `
+    <div class="iphone-options" data-id="${camId}">
+      <div class="iphone-row">
+        <div class="iphone-label">Battery</div>
+        <input type="range" min="1" max="100" value="${a.batteryPercent}" class="iphone-battery" data-type="battery" />
+        <div class="iphone-readout" id="iphone-batt-${camId}">${a.batteryPercent.toFixed(0)}%</div>
+      </div>
+      <div class="iphone-row">
+        <div class="iphone-label">Powerbank</div>
+        <div class="iphone-buttons">${pbankButtons}</div>
+      </div>
+      <div class="iphone-row">
+        <div class="iphone-label">Resolution</div>
+        <div class="iphone-buttons">${resButtons}</div>
+      </div>
+      <div class="iphone-row">
+        <div class="iphone-label">Memory</div>
+        <div class="iphone-readout" id="iphone-mem-${camId}">${formatMinutesRemaining(a.memRemainingMs)} | ${formatGbRemaining(a.memRemainingGb)}</div>
+      </div>
+      <div class="iphone-row record-row">
+        <button class="gopro-record-btn" data-cam="${camId}">Record</button>
+      </div>
+    </div>
+  `;
+}
+
+function wireIphoneOptions(card, camId) {
+  const resBtns = card.querySelectorAll(".iphone-opt");
+  resBtns.forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const type = btn.dataset.type;
+      const value = btn.dataset.value;
+      setIphoneOption(camId, type, value);
+      renderStageCam();
+    });
+  });
+  const slider = card.querySelector(".iphone-battery");
+  if (slider) {
+    slider.addEventListener("input", (e) => {
+      e.stopPropagation();
+      setIphoneOption(camId, "battery", e.target.value);
+      const readout = document.getElementById(`iphone-batt-${camId}`);
+      if (readout) readout.textContent = `${parseFloat(e.target.value).toFixed(0)}%`;
+    });
+  }
+  const recBtn = card.querySelector(".gopro-record-btn");
+  if (recBtn) {
+    recBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      startIphoneRecording(camId);
+    });
+  }
+}
+
+function setIphoneOption(camId, type, value) {
+  const take = currentTake();
+  if (!take) return;
+  ensureCameraDefaults(take);
+  const cam = take.cameras[camId];
+  if (!cam || !cam.iphone) return;
+  const a = cam.iphone;
+  switch (type) {
+    case "resolution":
+      a.resolution = value;
+      a.memRemainingGb = 90;
+      a.memRemainingMs = value === "4K" ? 40 * 60 * 1000 : 90 * 60 * 1000;
+      break;
+    case "battery":
+      a.batteryPercent = clamp(parseFloat(value) || 100, 1, 100);
+      break;
+    case "powerbank":
+      a.powerbank = value === "on";
+      break;
+    default:
+      break;
+  }
+  persist();
+}
+
+function startIphoneRecording(camId) {
+  const take = currentTake();
+  if (!take) return;
+  ensureCameraDefaults(take);
+  const cam = take.cameras[camId];
+  if (!cam || !cam.iphone) return;
+  const a = cam.iphone;
+  if (a.intervalId) clearInterval(a.intervalId);
+  a.memRemainingGb = 90;
+  a.memRemainingMs = a.resolution === "4K" ? 40 * 60 * 1000 : 90 * 60 * 1000;
+  a.recording = true;
+  cam.startedAt = Date.now();
+  a.intervalId = setInterval(() => tickIphone(camId), 1000);
+  persist();
+  updateIphoneDisplays(camId, a);
+  updateCameraTimers(take);
+}
+
+function stopIphoneRecording(camId, reset = false) {
+  const take = currentTake();
+  if (!take || !take.cameras || !take.cameras[camId]) return;
+  const cam = take.cameras[camId];
+  const a = cam.iphone;
+  if (!a) return;
+  if (a.intervalId) {
+    clearInterval(a.intervalId);
+    a.intervalId = null;
+  }
+  a.recording = false;
+  if (reset) {
+    a.memRemainingGb = 90;
+    a.memRemainingMs = a.resolution === "4K" ? 40 * 60 * 1000 : 90 * 60 * 1000;
+  }
+  ensureIphoneTicker(camId, take);
+  persist();
+  updateIphoneDisplays(camId, a);
+}
+
+function tickIphone(camId) {
+  const take = currentTake() || findTakeWithCamera(camId);
+  if (!take || !take.cameras || !take.cameras[camId]) return;
+  const cam = take.cameras[camId];
+  const a = cam.iphone;
+  if (!a) return;
+  if (!a.powerbank) {
+    const minutesToZero = a.recording ? (a.resolution === "4K" ? 75 : 120) : 400;
+    const drainPerSec = 100 / (minutesToZero * 60);
+    a.batteryPercent = Math.max(0, a.batteryPercent - drainPerSec);
+  }
+  if (a.recording) {
+    a.memRemainingMs = Math.max(0, a.memRemainingMs - 1000);
+    const rateGbPerSec = (a.resolution === "4K" ? 55 : 16) / 8 / 1024;
+    a.memRemainingGb = Math.max(0, a.memRemainingGb - rateGbPerSec);
+    if (a.batteryPercent <= 0 || a.memRemainingMs <= 0 || a.memRemainingGb <= 0) {
+      stopIphoneRecording(camId, false);
+    }
+  }
+  persist();
+  updateIphoneDisplays(camId, a);
+}
+
+function updateIphoneDisplays(camId, iphone) {
+  const memEl = document.getElementById(`iphone-mem-${camId}`);
+  if (memEl) {
+    memEl.textContent = `${formatMinutesRemaining(iphone.memRemainingMs)} | ${formatGbRemaining(iphone.memRemainingGb)}`;
+    memEl.classList.toggle("warning", iphone.memRemainingMs <= 5 * 60 * 1000 || iphone.memRemainingGb <= 5);
+  }
+  const battEl = document.getElementById(`iphone-batt-${camId}`);
+  if (battEl) {
+    battEl.textContent = `${iphone.batteryPercent.toFixed(0)}%`;
+    const warn = !iphone.powerbank && iphone.batteryPercent <= 5;
+    battEl.classList.toggle("warning", warn);
+  }
+}
+
+function renderGoproOptions(camId, camState) {
+  const g = camState.gopro || {};
+  const heatOptions = [25, 35];
+  const resOptions = ["1080", "2.7K"];
+  const memOptions = [32, 64];
+  const heatButtons = heatOptions
+    .map(
+      (m) =>
+        `<button class="gopro-opt ${g.heatMinutes === m ? "active" : ""}" data-type="heat" data-value="${m}">${m}m</button>`
+    )
+    .join("");
+  const resButtons = resOptions
+    .map(
+      (r) =>
+        `<button class="gopro-opt ${g.resolution === r ? "active" : ""}" data-type="resolution" data-value="${r}">${r}</button>`
+    )
+    .join("");
+  const memButtons = memOptions
+    .map(
+      (m) =>
+        `<button class="gopro-opt ${g.memoryGb === m ? "active" : ""}" data-type="memory" data-value="${m}">${m} GB</button>`
+    )
+    .join("");
+  const heatText = formatMinutesRemaining(g.heatRemainingMs);
+  const memText = formatGbRemaining(g.memRemainingGb);
+  return `
+    <div class="gopro-options" data-id="${camId}">
+      <div class="gopro-row">
+        <div class="gopro-label">Heat</div>
+        <div class="gopro-buttons">${heatButtons}</div>
+        <div class="gopro-readout" id="gopro-heat-${camId}">${heatText}</div>
+      </div>
+      <div class="gopro-row">
+        <div class="gopro-label">Resolution</div>
+        <div class="gopro-buttons">${resButtons}</div>
+      </div>
+      <div class="gopro-row">
+        <div class="gopro-label">Memory</div>
+        <div class="gopro-buttons">${memButtons}</div>
+        <div class="gopro-readout" id="gopro-mem-${camId}">${memText}</div>
+      </div>
+      <div class="gopro-row record-row">
+        <button class="gopro-record-btn" data-cam="${camId}">Record</button>
+      </div>
+    </div>
+  `;
+}
+
+function wireGoproOptions(card, camId) {
+  const buttons = card.querySelectorAll(".gopro-opt");
+  buttons.forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const type = btn.dataset.type;
+      const value = btn.dataset.value;
+      setGoproOption(camId, type, value);
+      renderStageCam();
+    });
+  });
+  const recBtn = card.querySelector(".gopro-record-btn");
+  if (recBtn) {
+    recBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      startGoproRecording(camId);
+    });
+  }
+}
+
+function setGoproOption(camId, type, value) {
+  const take = currentTake();
+  if (!take) return;
+  ensureCameraDefaults(take);
+  const cam = take.cameras[camId];
+  if (!cam || !cam.gopro) return;
+  const g = cam.gopro;
+  switch (type) {
+    case "heat":
+      g.heatMinutes = parseInt(value, 10) || 25;
+      g.heatRemainingMs = g.heatMinutes * 60 * 1000;
+      break;
+    case "resolution":
+      g.resolution = value;
+      break;
+    case "memory":
+      g.memoryGb = parseInt(value, 10) || 32;
+      g.memRemainingGb = g.memoryGb;
+      break;
+    default:
+      break;
+  }
+  persist();
+}
+
+function startGoproRecording(camId) {
+  const take = currentTake();
+  if (!take) return;
+  ensureCameraDefaults(take);
+  const cam = take.cameras[camId];
+  if (!cam || !cam.gopro) return;
+  const g = cam.gopro;
+  if (g.intervalId) {
+    clearInterval(g.intervalId);
+  }
+  if (g.cooldownIntervalId) {
+    clearInterval(g.cooldownIntervalId);
+    g.cooldownIntervalId = null;
+  }
+  g.cooldownRemainingMs = 0;
+  g.heatRemainingMs = g.heatMinutes * 60 * 1000;
+  g.memRemainingGb = g.memoryGb;
+  g.recording = true;
+  cam.startedAt = Date.now();
+  g.intervalId = setInterval(() => tickGopro(camId), 1000);
+  persist();
+  updateGoproDisplays(camId, g);
+  updateCameraTimers(take);
+}
+
+function stopGoproRecording(camId, reset = false) {
+  const take = currentTake();
+  if (!take || !take.cameras || !take.cameras[camId]) return;
+  const cam = take.cameras[camId];
+  const g = cam.gopro;
+  if (!g) return;
+  if (g.intervalId) {
+    clearInterval(g.intervalId);
+    g.intervalId = null;
+  }
+  g.recording = false;
+  if (reset) {
+    g.heatRemainingMs = g.heatMinutes * 60 * 1000;
+    g.memRemainingGb = g.memoryGb;
+    g.cooldownRemainingMs = 15 * 60 * 1000;
+    if (!g.cooldownIntervalId) {
+      g.cooldownIntervalId = setInterval(() => tickGoproCooldown(camId), 1000);
+    }
+  }
+  persist();
+  updateGoproDisplays(camId, g);
+}
+
+function tickGopro(camId) {
+  const take = currentTake();
+  if (!take || !take.cameras || !take.cameras[camId]) return;
+  const cam = take.cameras[camId];
+  const g = cam.gopro;
+  if (!g) return;
+  g.heatRemainingMs = Math.max(0, g.heatRemainingMs - 1000);
+  const rateGbPerSec = g.resolution === "2.7K" ? 60 / 8 / 1024 : 16 / 8 / 1024; // convert Mbps to GB/s
+  g.memRemainingGb = Math.max(0, g.memRemainingGb - rateGbPerSec);
+  if (g.heatRemainingMs === 0 || g.memRemainingGb <= 0) {
+    stopGoproRecording(camId, false);
+  }
+  persist();
+  updateGoproDisplays(camId, g);
+}
+
+function tickGoproCooldown(camId) {
+  const take = currentTake() || findTakeWithCamera(camId);
+  if (!take || !take.cameras || !take.cameras[camId]) return;
+  const cam = take.cameras[camId];
+  const g = cam.gopro;
+  if (!g) return;
+  g.cooldownRemainingMs = Math.max(0, (g.cooldownRemainingMs || 0) - 1000);
+  if (g.cooldownRemainingMs === 0 && g.cooldownIntervalId) {
+    clearInterval(g.cooldownIntervalId);
+    g.cooldownIntervalId = null;
+  }
+  persist();
+  updateCooldownChip(camId, g);
+  updateCameraTimers(take);
+}
+
+function updateGoproDisplays(camId, gopro) {
+  const heatEl = document.getElementById(`gopro-heat-${camId}`);
+  const memEl = document.getElementById(`gopro-mem-${camId}`);
+  if (heatEl) {
+    heatEl.textContent = formatMinutesRemaining(gopro.heatRemainingMs);
+    heatEl.classList.toggle("warning", gopro.heatRemainingMs <= 5 * 60 * 1000);
+  }
+  if (memEl) {
+    memEl.textContent = formatGbRemaining(gopro.memRemainingGb);
+    memEl.classList.toggle("warning", gopro.memRemainingGb <= 5);
+  }
+}
+
+function updateCooldownChip(camId, gopro) {
+  const cooldownEl = document.getElementById(`cooldown-${camId}`);
+  if (cooldownEl) {
+    if (gopro.cooldownRemainingMs > 0) {
+      cooldownEl.textContent = `Cooldown: ${formatMinutesRemaining(gopro.cooldownRemainingMs)}`;
+      cooldownEl.classList.add("cooling");
+    } else {
+      cooldownEl.textContent = "";
+      cooldownEl.classList.remove("cooling");
+    }
+  }
+  updateCameraTimers();
+}
+
+function findTakeWithCamera(camId) {
+  return appState.takes.find((t) => t.cameras && t.cameras[camId]);
+}
+
+function renderAndroidOptions(camId, camState) {
+  const a = camState.android || {};
+  const resOptions = ["1080", "4K"];
+  const resButtons = resOptions
+    .map(
+      (r) =>
+        `<button class="android-opt ${a.resolution === r ? "active" : ""}" data-type="resolution" data-value="${r}">${r}</button>`
+    )
+    .join("");
+  const pbankButtons = `
+    <button class="android-opt ${a.powerbank ? "active" : ""}" data-type="powerbank" data-value="on">On</button>
+    <button class="android-opt ${!a.powerbank ? "active" : ""}" data-type="powerbank" data-value="off">Off</button>
+  `;
+  return `
+    <div class="android-options" data-id="${camId}">
+      <div class="android-row">
+        <div class="android-label">Battery</div>
+        <input type="range" min="1" max="100" value="${a.batteryPercent}" class="android-battery" data-type="battery" />
+        <div class="android-readout" id="android-batt-${camId}">${a.batteryPercent.toFixed(0)}%</div>
+      </div>
+      <div class="android-row">
+        <div class="android-label">Powerbank</div>
+        <div class="android-buttons">${pbankButtons}</div>
+      </div>
+      <div class="android-row">
+        <div class="android-label">Resolution</div>
+        <div class="android-buttons">${resButtons}</div>
+      </div>
+      <div class="android-row">
+        <div class="android-label">Memory</div>
+        <div class="android-readout" id="android-mem-${camId}">${formatMinutesRemaining(a.memRemainingMs)} | ${formatGbRemaining(a.memRemainingGb)}</div>
+      </div>
+      <div class="android-row record-row">
+        <button class="gopro-record-btn" data-cam="${camId}">Record</button>
+      </div>
+    </div>
+  `;
+}
+
+function wireAndroidOptions(card, camId) {
+  const resBtns = card.querySelectorAll(".android-opt");
+  resBtns.forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const type = btn.dataset.type;
+      const value = btn.dataset.value;
+      setAndroidOption(camId, type, value);
+      renderStageCam();
+    });
+  });
+  const slider = card.querySelector(".android-battery");
+  if (slider) {
+    slider.addEventListener("input", (e) => {
+      e.stopPropagation();
+      setAndroidOption(camId, "battery", e.target.value);
+      const readout = document.getElementById(`android-batt-${camId}`);
+      if (readout) readout.textContent = `${parseFloat(e.target.value).toFixed(0)}%`;
+    });
+  }
+  const recBtn = card.querySelector(".gopro-record-btn");
+  if (recBtn) {
+    recBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      startAndroidRecording(camId);
+    });
+  }
+}
+
+function setAndroidOption(camId, type, value) {
+  const take = currentTake();
+  if (!take) return;
+  ensureCameraDefaults(take);
+  const cam = take.cameras[camId];
+  if (!cam || !cam.android) return;
+  const a = cam.android;
+  switch (type) {
+    case "resolution":
+      a.resolution = value;
+      a.memRemainingGb = 20;
+      a.memRemainingMs = value === "4K" ? 8 * 60 * 1000 : 20 * 60 * 1000;
+      break;
+    case "battery":
+      a.batteryPercent = clamp(parseFloat(value) || 100, 1, 100);
+      break;
+    case "powerbank":
+      a.powerbank = value === "on";
+      break;
+    default:
+      break;
+  }
+  persist();
+}
+
+function startAndroidRecording(camId) {
+  const take = currentTake();
+  if (!take) return;
+  ensureCameraDefaults(take);
+  const cam = take.cameras[camId];
+  if (!cam || !cam.android) return;
+  const a = cam.android;
+  if (a.intervalId) clearInterval(a.intervalId);
+  a.memRemainingGb = 20;
+  a.memRemainingMs = a.resolution === "4K" ? 8 * 60 * 1000 : 20 * 60 * 1000;
+  a.recording = true;
+  cam.startedAt = Date.now();
+  a.intervalId = setInterval(() => tickAndroid(camId), 1000);
+  persist();
+  updateAndroidDisplays(camId, a);
+  updateCameraTimers(take);
+}
+
+function stopAndroidRecording(camId, reset = false) {
+  const take = currentTake();
+  if (!take || !take.cameras || !take.cameras[camId]) return;
+  const cam = take.cameras[camId];
+  const a = cam.android;
+  if (!a) return;
+  if (a.intervalId) {
+    clearInterval(a.intervalId);
+    a.intervalId = null;
+  }
+  a.recording = false;
+  if (reset) {
+    a.memRemainingGb = 20;
+    a.memRemainingMs = a.resolution === "4K" ? 8 * 60 * 1000 : 20 * 60 * 1000;
+  }
+  persist();
+  updateAndroidDisplays(camId, a);
+}
+
+function tickAndroid(camId) {
+  const take = currentTake() || findTakeWithCamera(camId);
+  if (!take || !take.cameras || !take.cameras[camId]) return;
+  const cam = take.cameras[camId];
+  const a = cam.android;
+  if (!a) return;
+  if (!a.powerbank) {
+    const minutesToZero = a.recording ? (a.resolution === "4K" ? 40 : 60) : 120;
+    const drainPerSec = 100 / (minutesToZero * 60);
+    a.batteryPercent = Math.max(0, a.batteryPercent - drainPerSec);
+  }
+  if (a.recording) {
+    a.memRemainingMs = Math.max(0, a.memRemainingMs - 1000);
+    const rateGbPerSec = (a.resolution === "4K" ? 45 : 16) / 8 / 1024;
+    a.memRemainingGb = Math.max(0, a.memRemainingGb - rateGbPerSec);
+    if (a.batteryPercent <= 0 || a.memRemainingMs <= 0 || a.memRemainingGb <= 0) {
+      stopAndroidRecording(camId, false);
+    }
+  }
+  persist();
+  updateAndroidDisplays(camId, a);
+}
+
+function updateAndroidDisplays(camId, android) {
+  const memEl = document.getElementById(`android-mem-${camId}`);
+  if (memEl) {
+    memEl.textContent = `${formatMinutesRemaining(android.memRemainingMs)} | ${formatGbRemaining(android.memRemainingGb)}`;
+    memEl.classList.toggle("warning", android.memRemainingMs <= 5 * 60 * 1000 || android.memRemainingGb <= 5);
+  }
+  const battEl = document.getElementById(`android-batt-${camId}`);
+  if (battEl) {
+    battEl.textContent = `${android.batteryPercent.toFixed(0)}%`;
+    const warn = !android.powerbank && android.batteryPercent <= 5;
+    battEl.classList.toggle("warning", warn);
+  }
+}
+
+function renderBlackmagicOptions(camId, camState) {
+  const b = camState.blackmagic || {};
+  const powerButtons = `
+    <button class="blackmagic-opt ${!b.plugged ? "active" : ""}" data-type="power" data-value="battery">Battery</button>
+    <button class="blackmagic-opt ${b.plugged ? "active" : ""}" data-type="power" data-value="plugged">Plugged</button>
+  `;
+  const modes = [
+    "BRAW 3:1",
+    "BRAW 5:1",
+    "BRAW 8:1",
+    "BRAW 12:1",
+    "BRAW Q0 (low)",
+    "BRAW Q0 (high)",
+    "BRAW Q1 (low)",
+    "BRAW Q1 (high)",
+  ];
+  const modeButtons = modes
+    .map(
+      (m) =>
+        `<button class="blackmagic-opt ${b.mode === m ? "active" : ""}" data-type="mode" data-value="${m}">${m}</button>`
+    )
+    .join("");
+  return `
+    <div class="blackmagic-options" data-id="${camId}">
+      <div class="blackmagic-row">
+        <div class="blackmagic-label">Power</div>
+        <div class="blackmagic-buttons">${powerButtons}</div>
+        <div class="blackmagic-readout" id="blackmagic-batt-${camId}">${b.plugged ? "Plugged" : formatMinutesRemaining(b.batteryRemainingMs)}</div>
+      </div>
+      <div class="blackmagic-row">
+        <div class="blackmagic-label">Mode</div>
+        <div class="blackmagic-buttons">${modeButtons}</div>
+      </div>
+      <div class="blackmagic-row">
+        <div class="blackmagic-label">Memory</div>
+        <div class="blackmagic-readout" id="blackmagic-mem-${camId}">${formatGbRemaining(b.memRemainingGb)}</div>
+      </div>
+      <div class="blackmagic-row record-row">
+        <button class="gopro-record-btn" data-cam="${camId}">Record</button>
+      </div>
+    </div>
+  `;
+}
+
+function wireBlackmagicOptions(card, camId) {
+  const btns = card.querySelectorAll(".blackmagic-opt");
+  btns.forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const type = btn.dataset.type;
+      const value = btn.dataset.value;
+      setBlackmagicOption(camId, type, value);
+      renderStageCam();
+    });
+  });
+  const recBtn = card.querySelector(".gopro-record-btn");
+  if (recBtn) {
+    recBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      startBlackmagicRecording(camId);
+    });
+  }
+}
+
+function setBlackmagicOption(camId, type, value) {
+  const take = currentTake();
+  if (!take) return;
+  ensureCameraDefaults(take);
+  const cam = take.cameras[camId];
+  if (!cam || !cam.blackmagic) return;
+  const b = cam.blackmagic;
+  switch (type) {
+    case "power":
+      b.plugged = value === "plugged";
+      break;
+    case "mode":
+      b.mode = value;
+      break;
+    default:
+      break;
+  }
+  persist();
+}
+
+function startBlackmagicRecording(camId) {
+  const take = currentTake();
+  if (!take) return;
+  ensureCameraDefaults(take);
+  const cam = take.cameras[camId];
+  if (!cam || !cam.blackmagic) return;
+  const b = cam.blackmagic;
+  if (b.intervalId) clearInterval(b.intervalId);
+  b.memRemainingGb = b.memRemainingGb || 90;
+  b.batteryRemainingMs = b.plugged ? b.batteryRemainingMs : 40 * 60 * 1000;
+  b.recording = true;
+  cam.startedAt = Date.now();
+  b.intervalId = setInterval(() => tickBlackmagic(camId), 1000);
+  persist();
+  updateBlackmagicDisplays(camId, b);
+  updateCameraTimers(take);
+}
+
+function stopBlackmagicRecording(camId, reset = false) {
+  const take = currentTake();
+  if (!take || !take.cameras || !take.cameras[camId]) return;
+  const cam = take.cameras[camId];
+  const b = cam.blackmagic;
+  if (!b) return;
+  if (b.intervalId) {
+    clearInterval(b.intervalId);
+    b.intervalId = null;
+  }
+  b.recording = false;
+  if (reset) {
+    b.memRemainingGb = 90;
+    b.batteryRemainingMs = b.plugged ? b.batteryRemainingMs : 40 * 60 * 1000;
+  }
+  persist();
+  updateBlackmagicDisplays(camId, b);
+}
+
+function tickBlackmagic(camId) {
+  const take = currentTake() || findTakeWithCamera(camId);
+  if (!take || !take.cameras || !take.cameras[camId]) return;
+  const cam = take.cameras[camId];
+  const b = cam.blackmagic;
+  if (!b) return;
+  if (b.recording) {
+    const rate = blackmagicRateGbPerSec(b.mode);
+    b.memRemainingGb = Math.max(0, b.memRemainingGb - rate);
+    if (!b.plugged) {
+      b.batteryRemainingMs = Math.max(0, b.batteryRemainingMs - 1000);
+    }
+    if ((!b.plugged && b.batteryRemainingMs <= 0) || b.memRemainingGb <= 0) {
+      stopBlackmagicRecording(camId, false);
+    }
+  }
+  persist();
+  updateBlackmagicDisplays(camId, b);
+}
+
+function blackmagicRateGbPerSec(mode) {
+  const map = {
+    "BRAW 3:1": 0.135,
+    "BRAW 5:1": 0.0817,
+    "BRAW 8:1": 0.05,
+    "BRAW 12:1": 0.0333,
+    "BRAW Q0 (low)": 0.04,
+    "BRAW Q0 (high)": 0.16,
+    "BRAW Q1 (low)": 0.02,
+    "BRAW Q1 (high)": 0.08,
+  };
+  return map[mode] || 0.05;
+}
+
+function updateBlackmagicDisplays(camId, bm) {
+  const battEl = document.getElementById(`blackmagic-batt-${camId}`);
+  if (battEl) {
+    battEl.textContent = bm.plugged ? "Plugged" : formatMinutesRemaining(bm.batteryRemainingMs);
+    battEl.classList.toggle("warning", !bm.plugged && bm.batteryRemainingMs <= 5 * 60 * 1000);
+  }
+  const memEl = document.getElementById(`blackmagic-mem-${camId}`);
+  if (memEl) {
+    memEl.textContent = formatGbRemaining(bm.memRemainingGb);
+    memEl.classList.toggle("warning", bm.memRemainingGb <= 5);
+  }
+}
+
+function formatMinutesRemaining(ms) {
+  if (!Number.isFinite(ms)) return "--:--";
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(totalSec / 60)
+    .toString()
+    .padStart(2, "0");
+  const seconds = (totalSec % 60).toString().padStart(2, "0");
+  return `${minutes}:${seconds}`;
+}
+
+function formatGbRemaining(gb) {
+  if (!Number.isFinite(gb)) return "-- GB";
+  return `${gb.toFixed(1)} GB`;
+}
+
+function selectCameraCard(index) {
+  const items = stageCameraItems();
+  appState.cameraSelectionIndex = clamp(index, 0, items.length - 1);
+  const cards = Array.from(document.querySelectorAll(".camera-card"));
+  cards.forEach((card, idx) => {
+    const selected = idx === appState.cameraSelectionIndex;
+    card.classList.toggle("selected", selected);
+    if (selected) {
+      card.scrollIntoView({ block: "nearest" });
+    }
+  });
+}
+
+function startCameraRecording(camId) {
+  const take = currentTake();
+  if (!take) return;
+  ensureCameraDefaults(take);
+  if (!take.cameras[camId]) {
+    take.cameras[camId] = { startedAt: null };
+  }
+  take.cameras[camId].startedAt = Date.now();
+  persist();
+  updateCameraTimers(take);
+  if (appState.stage === "stageCam") {
+    renderStageCam();
+  }
+  if (camId.startsWith("gopro")) {
+    startGoproRecording(camId);
+  } else if (camId === "android") {
+    startAndroidRecording(camId);
+  } else if (camId === "iphone") {
+    startIphoneRecording(camId);
+  } else if (camId === "blackmagic") {
+    startBlackmagicRecording(camId);
+  }
+}
+
+function stopCameraRecording(camId) {
+  const take = currentTake();
+  if (!take || !take.cameras || !take.cameras[camId]) return;
+  take.cameras[camId].startedAt = null;
+  if (camId.startsWith("gopro")) {
+    stopGoproRecording(camId, true);
+  } else if (camId === "android") {
+    stopAndroidRecording(camId, true);
+  } else if (camId === "iphone") {
+    stopIphoneRecording(camId, true);
+  } else if (camId === "blackmagic") {
+    stopBlackmagicRecording(camId, true);
+  }
+  persist();
+  updateCameraTimers(take);
+  if (appState.stage === "stageCam") {
+    renderStageCam();
+  }
+}
+
+function handleCameraActivation(camId) {
+  if (camId === "stop-all") {
+    const take = currentTake();
+    stopAllCameraTimers(take);
+    if (appState.stage === "stageCam") {
+      renderStageCam();
+    }
+    return;
+  }
+  if (camId === "open-full") {
+    appState.simpleCameraMode = false;
+    goToStage("stageCam");
+    return;
+  }
+  if (camId.startsWith("gopro") && !appState.simpleCameraMode) {
+    // Toggle open state to reveal options; recording handled by Record button
+    const card = document.querySelector(`[data-cam="${camId}"]`) || document.querySelector(`[data-id="${camId}"]`);
+    if (card) card.classList.toggle("open");
+    return;
+  }
+  if (camId === "continue") {
+    if (appState.simpleCameraMode) {
+      appState.simpleCameraMode = false;
+      const rollNumber = prepareNextRoll();
+      appState.rollStartCode = null;
+      goToStage("stage2");
+      playReferenceTone(rollNumber || 1);
+    } else {
+      startHoldProgress(() => {
+        goToStage("stage2");
+      });
+    }
+    return;
+  }
+  startCameraRecording(camId);
+}
+
 function selectTake(index) {
   appState.selectedTakeIndex = clamp(index, 0, Math.max(appState.takes.length - 1, 0));
   const cards = Array.from(document.querySelectorAll(".take-card"));
@@ -420,7 +1923,7 @@ function goToSelectedTake() {
   if (!take) return;
   appState.currentTakeId = take.id;
   ensureTakeStart();
-  goToStage("stage2");
+  goToStage("stageCam");
 }
 
 async function clearAllData() {
@@ -476,10 +1979,7 @@ function renderStage2() {
   if (!take) return;
   ensureTakeStart();
 
-  const rollNumber = take.rolls.length + 1;
-  const color = rollColors[(rollNumber - 1) % rollColors.length];
-  document.documentElement.style.setProperty("--roll-color", color);
-  appState.currentRollColor = color;
+  const rollNumber = prepareNextRoll();
   stopHoldProgress(true);
 
   document.getElementById("take-title").textContent = take.name;
@@ -505,7 +2005,7 @@ function renderStage2() {
       appState.rollStartCode = null;
       goToStage("stage3");
       playReferenceTone(rollNumber);
-    });
+    }, 5000);
   });
 
   const backBtn = document.getElementById("back-to-menu-btn");
@@ -531,6 +2031,20 @@ function renderStage3() {
     startMetronome(newCfg);
   });
   startMetronome(cfg);
+  const stageEl = document.querySelector(".stage.stage-countdown");
+  if (stageEl) {
+    stageEl.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      stopCountdown();
+    });
+    stageEl.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      stopCountdown();
+      const refreshedCfg = computeMetronomeConfig(take);
+      startMetronome(refreshedCfg);
+    });
+  }
 }
 
 function renderStage4() {
@@ -569,12 +2083,15 @@ function renderStage5() {
 function renderStage6() {
   const anotherBtn = document.getElementById("another-roll-btn");
   anotherBtn.addEventListener("click", () => {
-    goToStage("stage2");
+    appState.simpleCameraMode = true;
+    goToStage("stageCam");
   });
 
   const finishBtn = document.getElementById("finish-take-btn");
   finishBtn.addEventListener("pointerdown", () => {
+    const take = currentTake();
     startFinishHold(() => {
+      stopAllCameraTimers(take);
       appState.currentTakeId = null;
       goToStage("stage1");
       stopTakeTimer();
@@ -592,11 +2109,31 @@ function finishTake(status) {
   const take = currentTake();
   if (take) {
     take.status = status;
+    stopAllCameraTimers(take);
     persist();
   }
   appState.currentTakeId = null;
   stopTakeTimer();
   goToStage("stage1");
+}
+
+function stopAllCameraTimers(take = currentTake()) {
+  if (!take || !take.cameras) return;
+  Object.keys(take.cameras).forEach((camId) => {
+    if (!take.cameras[camId]) return;
+    take.cameras[camId].startedAt = null;
+    if (camId.startsWith("gopro")) {
+      stopGoproRecording(camId, true);
+    } else if (camId === "android") {
+      stopAndroidRecording(camId, true);
+    } else if (camId === "iphone") {
+      stopIphoneRecording(camId, true);
+    } else if (camId === "blackmagic") {
+      stopBlackmagicRecording(camId, true);
+    }
+  });
+  updateCameraTimers(take);
+  persist();
 }
 
 function renderStageMap() {
@@ -701,6 +2238,9 @@ function updateTimerDisplay() {
   statusTimer.textContent = display;
   const timerEl = document.getElementById("take-timer");
   if (timerEl) timerEl.textContent = display;
+  const camStageTimer = document.getElementById("camera-stage-timer");
+  if (camStageTimer) camStageTimer.textContent = display;
+  updateCameraTimers();
 }
 
 function formatTimecode(ms) {
@@ -710,6 +2250,78 @@ function formatTimecode(ms) {
     .padStart(2, "0");
   const seconds = (totalSeconds % 60).toFixed(1).padStart(4, "0");
   return `${minutes}:${seconds}`;
+}
+
+function updateCameraTimers(takeOverride = null) {
+  const take = takeOverride || currentTake();
+  const container = document.getElementById("camera-timers");
+  if (container) {
+    container.innerHTML = "";
+  }
+  if (!take || !take.cameras) return;
+  ensureCameraDefaults(take);
+  CAMERAS.forEach((cam) => {
+    const state = take.cameras[cam.id];
+    if (!state) return;
+
+    let text = "Not started";
+    let warning = false;
+    if (cam.id.startsWith("gopro") && state.gopro) {
+      const g = state.gopro;
+      const heatText = formatMinutesRemaining(g.heatRemainingMs);
+      const memText = formatGbRemaining(g.memRemainingGb);
+      warning = g.heatRemainingMs <= 5 * 60 * 1000 || g.memRemainingGb <= 5;
+      const modeText = g.recording ? "Rec" : "Idle";
+      const cooldownText = g.cooldownRemainingMs && g.cooldownRemainingMs > 0 ? ` | Cool ${formatMinutesRemaining(g.cooldownRemainingMs)}` : "";
+      text = `${modeText} | Heat ${heatText} | Mem ${memText}${cooldownText}`;
+      updateGoproDisplays(cam.id, g);
+    } else if (cam.id === "android" && state.android) {
+      const a = state.android;
+      const memText = formatMinutesRemaining(a.memRemainingMs);
+      const dataText = formatGbRemaining(a.memRemainingGb);
+      warning = a.batteryPercent <= 5 || a.memRemainingMs <= 5 * 60 * 1000 || a.memRemainingGb <= 5;
+      const modeText = a.recording ? "Rec" : "Idle";
+      const pbank = a.powerbank ? "PB On" : "PB Off";
+      text = `${modeText} | Batt ${a.batteryPercent.toFixed(0)}% | Mem ${memText} ${dataText} | ${a.resolution} | ${pbank}`;
+      updateAndroidDisplays(cam.id, a);
+    } else if (cam.id === "iphone" && state.iphone) {
+      const ip = state.iphone;
+      const memText = formatMinutesRemaining(ip.memRemainingMs);
+      const dataText = formatGbRemaining(ip.memRemainingGb);
+      warning = ip.batteryPercent <= 5 || ip.memRemainingMs <= 5 * 60 * 1000 || ip.memRemainingGb <= 5;
+      const modeText = ip.recording ? "Rec" : "Idle";
+      const pbank = ip.powerbank ? "PB On" : "PB Off";
+      text = `${modeText} | Batt ${ip.batteryPercent.toFixed(0)}% | Mem ${memText} ${dataText} | ${ip.resolution} | ${pbank}`;
+      updateIphoneDisplays(cam.id, ip);
+    } else if (cam.id === "blackmagic" && state.blackmagic) {
+      const bm = state.blackmagic;
+      const battText = bm.plugged ? "Plugged" : formatMinutesRemaining(bm.batteryRemainingMs);
+      const memText = formatGbRemaining(bm.memRemainingGb);
+      warning = (!bm.plugged && bm.batteryRemainingMs <= 5 * 60 * 1000) || bm.memRemainingGb <= 5;
+      const modeText = bm.recording ? "Rec" : "Idle";
+      text = `${modeText} | Batt ${battText} | Mem ${memText} | ${bm.mode}`;
+      updateBlackmagicDisplays(cam.id, bm);
+    } else if (state.startedAt) {
+      const elapsed = Date.now() - state.startedAt;
+      text = formatTimecode(elapsed);
+    }
+
+    if (container) {
+      const chip = document.createElement("div");
+      chip.className = "camera-chip";
+      if (warning) chip.classList.add("warning");
+      if (cam.id.startsWith("gopro") && state.gopro && state.gopro.cooldownRemainingMs > 0) {
+        chip.classList.add("cooling");
+      }
+      chip.textContent = `${cam.name}: ${text}`;
+      container.appendChild(chip);
+    }
+
+    const timerEl = document.getElementById(`cam-timer-${cam.id}`);
+    if (timerEl) timerEl.textContent = text;
+    const statusEl = document.getElementById(`cam-status-${cam.id}`);
+    if (statusEl) statusEl.textContent = state.startedAt || (state.gopro && state.gopro.recording) ? "Recording" : "Waiting";
+  });
 }
 
 function setInfoText(id, value, allowMultiLine = false) {
@@ -753,6 +2365,13 @@ function resetMetronomeState() {
     } catch (_) {}
     appState.metronomeCtx = null;
   }
+  appState.countdownInterval = null;
+}
+
+function stopCountdown() {
+  resetMetronomeState();
+  appState.countdownBeatsRemaining = 0;
+  updateCountdownUI(0);
 }
 
 function computeMetronomeConfig(take) {
@@ -788,6 +2407,7 @@ function computeMetronomeConfig(take) {
 }
 
 function startMetronome(cfg) {
+  if (appState.metronomeEditing) return;
   resetMetronomeState();
   appState.countdownBeatsRemaining = cfg.totalBeats;
   updateCountdownUI(cfg.totalBeats);
@@ -894,8 +2514,42 @@ function flashCountdown() {
   }, 120);
 }
 
+function startMetronomeEdit() {
+  const take = currentTake();
+  if (!take) return;
+  appState.metronomeEditing = true;
+  document.body.classList.add("metronome-editing");
+  resetMetronomeState();
+  const tsCurrent = take.metronome?.timeSig || "4/4";
+  const refCurrent = take.metronome?.refDuration || "quarter";
+  const bpmCurrent = take.metronome?.bpm || appState.bpm || 120;
+  const ts = prompt("Time signature (e.g., 4/4, 6/8)", tsCurrent)?.trim() || tsCurrent;
+  const ref = prompt("Ref duration (quarter or quarterdotted)", refCurrent)?.trim().toLowerCase() || refCurrent;
+  const bpm = parseInt(prompt("BPM (integer)", String(bpmCurrent)) || bpmCurrent, 10);
+  take.metronome = {
+    timeSig: ts,
+    refDuration: ref,
+    bpm: Number.isFinite(bpm) ? bpm : bpmCurrent,
+  };
+  persist();
+  document.body.classList.remove("metronome-editing");
+  appState.metronomeEditing = false;
+  const cfg = computeMetronomeConfig(take);
+  startMetronome(cfg);
+}
+
 function currentTake() {
   return appState.takes.find((t) => t.id === appState.currentTakeId);
+}
+
+function prepareNextRoll() {
+  const take = currentTake();
+  if (!take) return 1;
+  const rollNumber = take.rolls.length + 1;
+  const color = rollColors[(rollNumber - 1) % rollColors.length];
+  document.documentElement.style.setProperty("--roll-color", color);
+  appState.currentRollColor = color;
+  return rollNumber;
 }
 
 function saveRoll(notes) {
@@ -1207,6 +2861,15 @@ function handlePresenterNext() {
       goToSelectedTake();
       break;
     }
+    case "stageCam": {
+      if (appState.cameraOptionMode && appState.activeCameraOptions) {
+        changeCurrentCameraOption(1);
+      } else {
+        const cam = stageCameraItems()[appState.cameraSelectionIndex];
+        if (cam) enterCameraOptionMode(cam);
+      }
+      break;
+    }
     case "stage2": {
       startHoldProgress(() => {
         appState.rollStartCode = null;
@@ -1214,7 +2877,7 @@ function handlePresenterNext() {
         const rollNumber = take ? take.rolls.length + 1 : 1;
         goToStage("stage3");
         playReferenceTone(rollNumber);
-      });
+      }, 5000);
       break;
     }
     case "stage3": {
@@ -1255,6 +2918,13 @@ function handlePresenterUp() {
   if (appState.stage === "stage1") {
     const nextIndex = Math.max(0, appState.selectedTakeIndex - 1);
     selectTake(nextIndex);
+  } else if (appState.stage === "stageCam") {
+    if (appState.cameraOptionMode) {
+      moveCameraOptionFocus(-1);
+    } else {
+      const nextIndex = Math.max(0, appState.cameraSelectionIndex - 1);
+      selectCameraCard(nextIndex);
+    }
   } else if (appState.stage === "stage6") {
     startFinishHold(() => finishTake("bad"));
   }
@@ -1264,6 +2934,13 @@ function handlePresenterDown() {
   if (appState.stage === "stage1") {
     const nextIndex = Math.min(appState.takes.length - 1, appState.selectedTakeIndex + 1);
     selectTake(nextIndex);
+  } else if (appState.stage === "stageCam") {
+    if (appState.cameraOptionMode) {
+      moveCameraOptionFocus(1);
+    } else {
+      const nextIndex = Math.min(stageCameraItems().length - 1, appState.cameraSelectionIndex + 1);
+      selectCameraCard(nextIndex);
+    }
   }
 }
 
@@ -1271,7 +2948,31 @@ function handlePresenterBack() {
   // No action on stage2; other stages behave as before.
   switch (appState.stage) {
     case "stage3":
-      goToStage("stage2");
+      startMetronomeEdit();
+      break;
+    case "stageCam":
+      if (appState.cameraOptionMode) {
+        exitCameraOptionMode();
+        return;
+      }
+      if (appState.simpleCameraMode) {
+        const current = stageCameraItems()[appState.cameraSelectionIndex];
+        if (current) {
+          if (current.id === "stop-all") {
+            stopAllCameraTimers();
+          } else if (current.id === "open-full") {
+            appState.simpleCameraMode = false;
+            goToStage("stageCam");
+          } else if (current.id === "continue") {
+            // ignore back on continue in simple mode
+          } else {
+            stopCameraRecording(current.id);
+          }
+          return;
+        }
+      }
+      appState.simpleCameraMode = false;
+      goToStage("stage1");
       break;
     case "stage4":
       goToStage("stage2");
@@ -1286,14 +2987,16 @@ function handlePresenterBack() {
       goToStage("stage4b");
       break;
     case "stage6":
-      goToStage("stage2");
+      appState.simpleCameraMode = true;
+      goToStage("stageCam");
       break;
     default:
       break;
   }
 }
 
-function startHoldProgress(callback) {
+function startHoldProgress(callback, durationMs = 1000) {
+  appState.holdDurationMs = durationMs;
   appState.holdCallback = callback;
   appState.holdActive = true;
   if (appState.stage === "stage2") {
@@ -1321,7 +3024,8 @@ function stopHoldProgress(forceReset = false) {
 }
 
 function updateHoldProgress() {
-  const step = 50 / 5000; // 5 seconds to fill
+  const durationMs = appState.holdDurationMs || 1000;
+  const step = 50 / durationMs;
   if (appState.holdActive) {
     appState.holdProgress = Math.min(1, appState.holdProgress + step);
   } else {

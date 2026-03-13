@@ -26,6 +26,7 @@
     </main>
 
     <footer class="bottom-bar">
+      <div id="camera-timers" class="camera-timers"></div>
       <button id="export-btn" class="ghost">Export Session File</button>
     </footer>
   </div>
@@ -51,6 +52,25 @@
           <button id="import-takes-btn" class="ghost">Import Takes from CSV</button>
           <p class="hint small">Reload take data from the CSV file.</p>
         </div>
+      </div>
+    </section>
+  </template>
+
+  <template id="stageCam-template">
+    <section class="stage stage-cameras">
+      <div class="panel">
+        <div class="header-row">
+          <div>
+            <p class="section-label overline">Take</p>
+            <h1 id="camera-stage-title"></h1>
+            <p class="roll-label">Select a camera to mark recording start.</p>
+          </div>
+          <div class="timer-block">
+            <div class="timer-label">Take Timer</div>
+            <div id="camera-stage-timer" class="timer-display">00:00.0</div>
+          </div>
+        </div>
+        <div class="camera-list" id="camera-list"></div>
       </div>
     </section>
   </template>
